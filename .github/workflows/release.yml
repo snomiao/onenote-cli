@@ -1,23 +1,53 @@
 name: Release
 
+# A release is decided by semantic-release from the commits on main, built for
+# every platform, install-tested, and only then tagged and published:
+#
+#   plan     the type-check the release always ran, then: which version would
+#            this commit release? (nothing is written)
+#   build    rust-npm-release.yml at that version: Rust `onenote-cli` for six
+#            platforms, the parity proof against the TypeScript, packed with
+#            the TypeScript and installed with bun and npm on Linux, macOS,
+#            Windows
+#   release  semantic-release: the version in package.json and the release
+#            commit, git tag, GitHub release. It does not publish to npm
+#            (npmPublish is false in .releaserc.json).
+#   publish  npm: the platform builds, then onenote-cli, as packed by build
+#   verify   install onenote-cli from npm on every OS and run it
+#
+# Nothing is tagged or published unless build passed. `rehearse` runs plan and
+# build only. If publish or verify fails, "Re-run failed jobs" finishes the
+# same version; publishing a version twice is harmless.
+#
+# The build pipeline lives in https://github.com/snomiao/rustify. npm trusted
+# publishing is configured for this file; the platform builds are versions of
+# onenote-cli, so they need no setup of their own.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rehearse:
+        description: "Build, pack and install-test on every platform, but tag and publish nothing"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write # push release commit + tag
-  issues: write # semantic-release/github comments
-  pull-requests: write
-  id-token: write # npm trusted publishing (OIDC) + provenance
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # semantic-release checks that it could push
+    outputs:
+      version: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,15 +59,112 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-
-      # Trusted publishing requires npm >= 11.5.1
-      - run: npm install -g npm@latest
 
       - run: bun install --frozen-lockfile
 
       - run: bun run typecheck
 
+      # semantic-release logs "The next release version is 1.2.3" (or "There
+      # is no previous release, the next release version is 1.0.0") on a line
+      # of its own scope; with nothing to release it logs neither. Its
+      # plugins' lines ("[semantic-release] [@semantic-release/commit-analyzer]
+      # › ℹ  Analyzing commit: ...") and the release notes after it repeat
+      # commit messages, so only that line, the last of its kind, is taken.
+      - name: Next version (dry run)
+        id: next
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx semantic-release --dry-run | tee semantic-release.log
+          version="$(sed -E 's/\x1b\[[0-9;]*m//g' semantic-release.log \
+            | sed -nE 's/^\[[^]]*\] \[semantic-release\] [^[]*(The|There is no previous release, the) next release version is ([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)$/\2/p' \
+            | tail -n 1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Next version: ${version:-none, nothing to release}"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.version != '' || inputs.rehearse
+    uses: ./.github/workflows/rust-npm-release.yml
+    with:
+      version: ${{ needs.plan.outputs.version || format('0.0.0-rehearsal.{0}', github.run_number) }}
+
+  release:
+    needs: [plan, build]
+    if: needs.plan.outputs.version != '' && !inputs.rehearse
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # push release commit + tag, GitHub release
+      issues: write # semantic-release/github comments
+      pull-requests: write
+    outputs:
+      version: ${{ steps.released.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      # Writes the version to package.json, commits it, tags, writes the
+      # GitHub release. Publishing is the publish job's.
       - run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The tag is on the release commit @semantic-release/git made on top of
+      # the commit that was built. On a re-run of this job semantic-release
+      # finds main ahead and does nothing, and the tag from the first run
+      # still says what was released.
+      - name: Confirm the release
+        id: released
+        shell: bash
+        env:
+          PLANNED: ${{ needs.plan.outputs.version }}
+        run: |
+          tagged="$(git rev-parse -q --verify "refs/tags/v$PLANNED^{commit}" || true)"
+          parent="$(if [ -n "$tagged" ]; then git rev-parse -q --verify "$tagged^" || true; fi)"
+          if [ -n "$tagged" ] && { [ "$tagged" = "$GITHUB_SHA" ] || [ "$parent" = "$GITHUB_SHA" ]; }; then
+            echo "version=$PLANNED" >> "$GITHUB_OUTPUT"
+            echo "Released v$PLANNED"
+          elif [ -n "$tagged" ] || [ -n "$(git tag --points-at HEAD)" ]; then
+            echo "::error::built v$PLANNED from $GITHUB_SHA, but v$PLANNED is ${tagged:-not a tag} and HEAD is tagged '$(git tag --points-at HEAD | paste -sd' ' -)'"
+            exit 1
+          else
+            # main moved on while this run was building; the newer run releases.
+            echo "::notice::no release from this commit"
+          fi
+
+  publish:
+    needs: [build, release]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) + provenance
+    steps:
+      # The platform builds first, the package users install last.
+      - uses: snomiao/rustify/actions/publish@releases/v1
+
+  # The same commands as the smoke test in rust-npm-release.yml; keep the two
+  # in step.
+  verify:
+    needs: [build, publish]
+    uses: snomiao/rustify/.github/workflows/rust-npm-verify.yml@releases/v1
+    with:
+      smoke: onenote --help
+      smoke-expect: List notebooks, sections, or pages
+      smoke-extra: |
+        [handback] onenote-cli --help => List notebooks, sections, or pages
+        [native] onenote auth setup => === onenote-cli OAuth Setup ===
+        [native] onenote-cli auth setup => onenote auth login
