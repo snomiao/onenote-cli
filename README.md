@@ -21,6 +21,19 @@ Every page, every section, every word — addressable by path, openable from a p
 npx skills add snomiao/onenote-cli
 ```
 
+### As a command
+
+```bash
+bun i -g onenote-cli        # or: npm i -g onenote-cli
+onenote search "visa interview"
+```
+
+`onenote` is a native binary on Linux, macOS and Windows, x64 and arm64; the
+install picks the right one. It answers `onenote search` from the local index
+(Linux and macOS) and `onenote auth setup` itself, in a few milliseconds.
+Every other command still runs the TypeScript, exactly as before, so
+[bun](https://bun.sh) has to be installed.
+
 ### Manual
 
 ```bash
