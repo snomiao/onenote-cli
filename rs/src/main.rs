@@ -7,6 +7,11 @@
 
 mod js_fallback;
 mod runtime;
+// Update notices and `onenote upgrade` (README "Updates"). Unused here: its
+// `poll`, for long-running processes, which onenote has none of, and
+// `TEMPLATE`, which names the template version the file was copied from.
+#[allow(dead_code)]
+mod update_check;
 
 // The search, and what only it needs. Linux and macOS only: see `search`
 // below.
@@ -121,29 +126,81 @@ fn auth_setup() -> Result<String, HandBack> {
 /// Runs a ported command. It works out everything it will print before
 /// printing any of it, so `HandBack` (and a bug that makes it panic) leaves
 /// nothing behind and the JavaScript can do the whole invocation
-/// (`js_fallback::attempt`).
-fn answer(command: impl FnOnce() -> Result<String, HandBack>) {
+/// (`js_fallback::attempt`). The update notice, when there is one, follows
+/// the output on stderr; a command handed back gets it from the JavaScript.
+fn answer(command: impl FnOnce() -> Result<String, HandBack>, updates: update_check::Updates) {
     if let Some(output) = js_fallback::attempt(command) {
         let mut stdout = std::io::stdout().lock();
         // A reader that has gone away (`| head`) is not an error.
         let _ = stdout.write_all(output.as_bytes()).and_then(|()| stdout.flush());
+        updates.finish();
         std::process::exit(0);
     }
+}
+
+/// Whether `onenote upgrade <args>` is one the JavaScript's `upgrade`
+/// command reads the same way: `--check`, and `--to <version>` or
+/// `--to=<version>`, each at most once. Anything else (`--help`, an option
+/// it does not have) is yargs's to answer.
+fn upgrade_args(args: &[String]) -> bool {
+    let (mut check, mut to, mut i) = (false, false, 0);
+    while let Some(arg) = args.get(i) {
+        match arg.as_str() {
+            "--check" if !check => check = true,
+            "--to" if !to && args.get(i + 1).is_some_and(|value| !value.starts_with('-')) => {
+                to = true;
+                i += 1;
+            }
+            arg if !to && arg.starts_with("--to=") => to = true,
+            _ => return false,
+        }
+        i += 1;
+    }
+    true
 }
 
 fn main() {
     // Arguments that are not valid UTF-8 are for the JavaScript to deal with.
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
+    // Before anything runs: starts the day's update check in the background
+    // when it is due, and keeps the notice for after the output.
+    let config = update_check::Config {
+        tool: "onenote",
+        package: "onenote-cli",
+        current: env!("CARGO_PKG_VERSION"),
+        root: js_fallback::package_root(),
+        level: update_check::Level::Notify,
+        interval: update_check::DAY,
+    };
+    let updates = update_check::start(&config);
     if let (Some(args), true) = (&args, native()) {
         // Ported commands, one arm each, switched on once their parity cases
         // (rs/parity.json) pass. An arm takes only the invocations it
         // implements exactly; for the rest it returns and the JavaScript runs.
         match args.first().map(String::as_str) {
-            Some("search") => answer(|| search(&args[1..])),
+            // updates.mjs, with node or bun: what the JavaScript's `upgrade` runs.
+            Some("upgrade") if upgrade_args(&args[1..]) => std::process::exit(update_check::upgrade(&config, &args[1..])),
+            Some("search") => answer(|| search(&args[1..]), updates),
             // Exactly `auth setup`; with anything more it is yargs's.
-            Some("auth") if args[1..] == ["setup"] => answer(auth_setup),
+            Some("auth") if args[1..] == ["setup"] => answer(auth_setup, updates),
             _ => {}
         }
     }
     js_fallback::run(JS_ENTRY)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::upgrade_args;
+
+    #[test]
+    fn upgrade_takes_what_the_javascript_reads_the_same_way() {
+        let args = |list: &[&str]| list.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
+        for taken in [&[][..], &["--check"], &["--to", "1.2.3"], &["--to=next"], &["--check", "--to", "latest"], &["--to=", "--check"]] {
+            assert!(upgrade_args(&args(taken)), "{taken:?}");
+        }
+        for yargs in [&["--help"][..], &["-h"], &["--version"], &["--check", "--check"], &["--to"], &["--to", "--check"], &["--to", "1", "--to", "2"], &["now"], &["--check=true"], &["--no-check"]] {
+            assert!(!upgrade_args(&args(yargs)), "{yargs:?}");
+        }
+    }
 }
