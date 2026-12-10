@@ -16,6 +16,7 @@
 - `onenote sync` — download and cache all sections for local search
 - `onenote search <query>` — full-text page-level search (local cache)
 - `onenote search <query> --online` — online section-level search (Graph API)
+- `onenote upgrade [--check] [--to <version>]` — update a global install with the package manager that installed it. `updates.mjs` (with `updates.d.mts`) and `rs/src/update_check.rs` are copied from rustify's updates template: keep their first line, and edit them only by copying a newer template. `rs/tests/updates.rs` tests both sides.
 
 ## Conventions
 - Use `import.meta.main` for script entry points

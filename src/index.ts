@@ -8,6 +8,16 @@ import { syncCache, searchLocal, isCacheEmpty, rebuildSearchIndex, SEARCH_DB_PAT
 import { stat } from "node:fs/promises";
 import { markdownToHtml } from "./markdown";
 import { setLinkResolver, buildOneNoteWebUrl } from "./read-render";
+import { onStart, packageRoot, upgrade, versionAt } from "../updates.mjs";
+
+// Update notices (updates.mjs; README "Updates"): at most one check a day in
+// the background, and a line on stderr at exit when a newer version is out.
+// Not for `upgrade`, which reports for itself, as it does in the binary.
+const PACKAGE = "onenote-cli";
+const TOOL = "onenote";
+if (hideBin(process.argv)[0] !== "upgrade") {
+  onStart({ pkg: PACKAGE, tool: TOOL, from: import.meta.url, level: "notify" });
+}
 
 const isTTY = process.stdout.isTTY ?? false;
 
@@ -1143,6 +1153,22 @@ yargs(hideBin(process.argv))
         )
         .demandCommand(1),
     () => {}
+  )
+
+  // --- upgrade (updates.mjs) ---
+  .command(
+    "upgrade",
+    "Update onenote-cli with the package manager that installed it",
+    (y) =>
+      y
+        .option("check", { type: "boolean", describe: "Only say whether a newer version is out" })
+        .option("to", { type: "string", describe: "Version or dist-tag to install (default: latest)" }),
+    async (argv) => {
+      const root = packageRoot(import.meta.url, PACKAGE);
+      const current = (root && versionAt(root)) || "unknown";
+      const args = [...(argv.check ? ["--check"] : []), ...(argv.to === undefined ? [] : ["--to", String(argv.to)])];
+      process.exit(await upgrade({ pkg: PACKAGE, tool: TOOL, current, root, args }));
+    }
   )
 
   .epilogue(

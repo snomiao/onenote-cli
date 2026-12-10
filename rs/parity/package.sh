@@ -10,7 +10,8 @@
 # from there, and rs/parity/ts.sh starts the TypeScript from there.
 #
 #   parity run        the directory does not exist yet: it becomes a copy of
-#                     src/ and package.json, with node_modules linked (on
+#                     src/, package.json and updates.mjs (which src/index.ts
+#                     imports), with node_modules linked (on
 #                     Windows by a junction: Git Bash's `ln -s` copies a
 #                     directory unless it is allowed to make links, and a
 #                     junction needs no permission; node and bun remove a
@@ -37,7 +38,7 @@ if [ -f "$root/package.json" ]; then
   rm -rf "$root/.onenote" "$root/.env" "$root/.env.local"
 else
   mkdir -p "$root"
-  cp -R "$repo/src" "$repo/package.json" "$root/"
+  cp -R "$repo/src" "$repo/package.json" "$repo/updates.mjs" "$root/"
   case "${OSTYPE:-}" in
     msys* | cygwin*)
       # Git Bash. node makes the junction: cmd's mklink would need the
