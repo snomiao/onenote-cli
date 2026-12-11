@@ -36,15 +36,11 @@ fn package_version() -> String {
     after.split('"').nth(1).unwrap().to_string()
 }
 
-/// An empty directory of the test's own, under the long form of the temp
-/// directory. On Windows that may be named with 8.3 short names
-/// (`C:\Users\RUNNER~1\...`), which Rust's canonicalize expands and Node's
-/// realpath keeps: the binary and updates.mjs would then give the copy two
-/// different state files.
+/// An empty directory of the test's own. On Windows the temp directory may
+/// be named with 8.3 short names (`RUNNER~1` on GitHub's runners): the binary
+/// and updates.mjs must still give the copy one state.
 fn scratch(name: &str) -> PathBuf {
-    let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
-    let temp = temp.to_str().and_then(|t| t.strip_prefix(r"\\?\")).map(PathBuf::from).unwrap_or(temp);
-    let dir = temp.join(format!("onenote-updates-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("onenote-updates-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
