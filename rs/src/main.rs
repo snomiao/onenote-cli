@@ -8,8 +8,9 @@
 mod js_fallback;
 mod runtime;
 // Update notices and `onenote upgrade` (README "Updates"). Unused here: its
-// `poll`, for long-running processes, which onenote has none of, and
-// `TEMPLATE`, which names the template version the file was copied from.
+// `poll` and the `version_on_disk` it reads, for long-running processes,
+// which onenote has none of, and `TEMPLATE`, which names the template version
+// the file was copied from.
 #[allow(dead_code)]
 mod update_check;
 
@@ -128,12 +129,14 @@ fn auth_setup() -> Result<String, HandBack> {
 /// nothing behind and the JavaScript can do the whole invocation
 /// (`js_fallback::attempt`). The update notice, when there is one, follows
 /// the output on stderr; a command handed back gets it from the JavaScript.
-fn answer(command: impl FnOnce() -> Result<String, HandBack>, updates: update_check::Updates) {
+fn answer(command: impl FnOnce() -> Result<String, HandBack>, updates: Option<update_check::Updates>) {
     if let Some(output) = js_fallback::attempt(command) {
         let mut stdout = std::io::stdout().lock();
         // A reader that has gone away (`| head`) is not an error.
         let _ = stdout.write_all(output.as_bytes()).and_then(|()| stdout.flush());
-        updates.finish();
+        if let Some(updates) = updates {
+            updates.finish();
+        }
         std::process::exit(0);
     }
 }
@@ -163,7 +166,9 @@ fn main() {
     // Arguments that are not valid UTF-8 are for the JavaScript to deal with.
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
     // Before anything runs: starts the day's update check in the background
-    // when it is due, and keeps the notice for after the output.
+    // when it is due, and keeps the notice for after the output. Not for
+    // `upgrade`, which checks for itself: its install must not meet one that
+    // a background check would start.
     let config = update_check::Config {
         tool: "onenote",
         package: "onenote-cli",
@@ -172,7 +177,10 @@ fn main() {
         level: update_check::Level::Notify,
         interval: update_check::DAY,
     };
-    let updates = update_check::start(&config);
+    let updates = match &args {
+        Some(args) if update_check::is_upgrade(args) => None,
+        _ => Some(update_check::start(&config)),
+    };
     if let (Some(args), true) = (&args, native()) {
         // Ported commands, one arm each, switched on once their parity cases
         // (rs/parity.json) pass. An arm takes only the invocations it
