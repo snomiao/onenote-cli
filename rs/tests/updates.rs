@@ -5,6 +5,10 @@
 //!
 //! Like the other tests that start the TypeScript, these need bun on PATH and
 //! `bun install` done in the repository.
+//!
+//! Each copy of the package keeps its own state,
+//! `<cache>/onenote/update-check-<copy id>.txt`: these tests find it by that
+//! pattern, and have updates.mjs name it (`stateFile`) where they write one.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -32,7 +36,9 @@ fn package_version() -> String {
     after.split('"').nth(1).unwrap().to_string()
 }
 
-/// An empty directory of the test's own.
+/// An empty directory of the test's own. On Windows the temp directory may
+/// be named with 8.3 short names (`RUNNER~1` on GitHub's runners): the binary
+/// and updates.mjs must still give the copy one state.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("onenote-updates-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -90,7 +96,7 @@ fn command(program: impl AsRef<OsStr>, registry: &str, dir: &Path) -> Command {
     let mut cmd = Command::new(program);
     for (name, _) in std::env::vars_os() {
         let name_upper = name.to_string_lossy().to_ascii_uppercase();
-        let off = ["CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NO_UPDATE_NOTIFIER"]
+        let off = ["CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NO_UPDATE_NOTIFIER", "SUDO_USER"]
             .contains(&name_upper.as_str())
             || name_upper.starts_with("ONENOTE_");
         let runtime = (name_upper.starts_with("BUN_") && name_upper != "BUN_INSTALL") || name_upper.starts_with("NODE_") || name_upper.starts_with("NPM_CONFIG_");
@@ -121,13 +127,21 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 
-fn state_file(dir: &Path) -> PathBuf {
-    dir.join("cache").join("onenote").join("update-check.txt")
+/// Every file the update check keeps in the test's cache directory: the state
+/// of each copy (`update-check-<copy id>.txt`) and its install lock.
+fn state_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir.join("cache").join("onenote")) else {
+        return Vec::new();
+    };
+    entries.map(|entry| entry.unwrap().path()).filter(|path| path.file_name().unwrap().to_string_lossy().starts_with("update-check")).collect()
 }
 
-/// The state file's `key=value` lines; none when there is no file.
+/// The state of the one copy these tests run, as `key=value` lines; none when
+/// there is no state yet.
 fn state(dir: &Path) -> BTreeMap<String, String> {
-    let text = std::fs::read_to_string(state_file(dir)).unwrap_or_default();
+    let files: Vec<PathBuf> = state_files(dir).into_iter().filter(|path| path.extension().is_some_and(|ext| ext == "txt")).collect();
+    assert!(files.len() <= 1, "one copy, one state: {files:?}");
+    let text = files.first().map(|file| std::fs::read_to_string(file).unwrap()).unwrap_or_default();
     text.lines().filter_map(|line| line.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
 
@@ -157,13 +171,23 @@ fn global_install(dir: &Path) -> PathBuf {
     package_at(&dir.join(".bun/install/global/node_modules/onenote-cli"))
 }
 
-/// The state file with `lines` and `attempted` a moment ago, so no run starts
-/// a check of its own.
+/// The state of the copy at `root`, with `lines` and a check a moment ago, so
+/// no run starts one of its own. updates.mjs names the file (`stateFile`).
 #[cfg(unix)]
-fn seed(dir: &Path, lines: &str) -> BTreeMap<String, String> {
+fn seed(dir: &Path, root: &Path, lines: &str) -> BTreeMap<String, String> {
+    let named = Command::new("bun")
+        .args(["-e", "const u = await import(process.env.UPDATES); console.log(u.stateFile('onenote', process.env, process.platform, process.env.ROOT))"])
+        .env("UPDATES", root.join("updates.mjs"))
+        .env("ROOT", root)
+        .env("XDG_CACHE_HOME", dir.join("cache"))
+        .output()
+        .unwrap();
+    assert!(named.status.success(), "{named:?}");
+    let file = PathBuf::from(String::from_utf8(named.stdout).unwrap().trim());
+    assert!(file.starts_with(dir.join("cache").join("onenote")), "{file:?}");
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
-    std::fs::create_dir_all(state_file(dir).parent().unwrap()).unwrap();
-    std::fs::write(state_file(dir), format!("attempted={now}\nchecked={now}\n{lines}")).unwrap();
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, format!("attempted={now}\nchecked={now}\n{lines}")).unwrap();
     state(dir)
 }
 
@@ -203,7 +227,7 @@ fn in_ci_nothing_is_written_or_printed() {
         let js = run(command("bun", &url, &dir).arg(root.join("src/index.ts")).args(["auth", "setup"]).env("CI", "true"));
         assert_eq!((js.status.code(), text(&js.stdout), text(&js.stderr)), (Some(0), GUIDE.to_string(), String::new()));
     }
-    assert!(!dir.join("cache").join("onenote").exists(), "no state in CI");
+    assert_eq!(state_files(&dir), Vec::<PathBuf>::new(), "no state in CI");
     assert!(asked.lock().unwrap().is_empty(), "no check in CI");
 
     // Outside CI the same command starts the day's check in the background,
@@ -252,7 +276,7 @@ fn at_a_terminal_the_notice_follows_the_output_once() {
         );
 
         // A check that found 9.9.9 a moment ago, for a copy bun installed.
-        let seeded = seed(&dir, "latest=9.9.9\ncommand=bun add -g onenote-cli@latest\n");
+        let seeded = seed(&dir, &root, "latest=9.9.9\ncommand=bun add -g onenote-cli@latest\n");
         assert_eq!(at_a_terminal(true), GUIDE, "{side}: nothing in CI");
         assert_eq!(state(&dir), seeded, "{side}: the state is left as it was in CI");
 
@@ -288,11 +312,11 @@ fn upgrade_help_exits_0_and_installs_nothing() {
     std::fs::write(fake.join("npm"), format!("#!/bin/sh\necho \"$*\" >> '{}'\n", log.display())).unwrap();
     std::fs::set_permissions(fake.join("npm"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let path = std::env::join_paths(std::iter::once(fake).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()))).unwrap();
-    seed(&dir, "");
 
     let entry = root.join("src/index.ts");
     let sides: [(&str, Vec<&OsStr>); 2] = [("binary", vec![OsStr::new(BINARY)]), ("TypeScript", vec![OsStr::new("bun"), entry.as_os_str()])];
     for (side, program) in sides {
+        let _ = std::fs::remove_dir_all(dir.join("cache"));
         let upgrade = |args: &[&str]| {
             let mut cmd = command(program[0], &url, &dir);
             cmd.args(&program[1..]).arg("upgrade").args(args).env("PATH", &path).env("ONENOTE_CLI_PACKAGE_ROOT", &root);
@@ -305,6 +329,8 @@ fn upgrade_help_exits_0_and_installs_nothing() {
         assert_eq!(help.status.code(), Some(0), "{side}: {help:?}");
         assert!(text(&help.stdout).contains("Update onenote-cli with the package manager that installed it"), "{side}: {help:?}");
         assert_eq!(npm, "", "{side}: upgrade --help installs nothing");
+        // Nor does `upgrade` start the day's check: no state yet.
+        assert_eq!(state_files(&dir), Vec::<PathBuf>::new(), "{side}");
 
         let (output, npm) = upgrade(&[]);
         assert_eq!(output.status.code(), Some(0), "{side}: {output:?}");

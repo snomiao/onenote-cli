@@ -8,14 +8,14 @@ import { syncCache, searchLocal, isCacheEmpty, rebuildSearchIndex, SEARCH_DB_PAT
 import { stat } from "node:fs/promises";
 import { markdownToHtml } from "./markdown";
 import { setLinkResolver, buildOneNoteWebUrl } from "./read-render";
-import { onStart, packageRoot, upgrade, versionAt } from "../updates.mjs";
+import { isUpgrade, onStart, packageRoot, upgrade, versionAt } from "../updates.mjs";
 
 // Update notices (updates.mjs; README "Updates"): at most one check a day in
 // the background, and a line on stderr at exit when a newer version is out.
-// Not for `upgrade`, which reports for itself, as it does in the binary.
+// Not for `upgrade`, which checks and reports for itself, as in the binary.
 const PACKAGE = "onenote-cli";
 const TOOL = "onenote";
-if (hideBin(process.argv)[0] !== "upgrade") {
+if (!isUpgrade(hideBin(process.argv))) {
   onStart({ pkg: PACKAGE, tool: TOOL, from: import.meta.url, level: "notify" });
 }
 

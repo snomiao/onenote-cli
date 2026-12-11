@@ -186,14 +186,18 @@ onenote upgrade --to 0.3.0      # a version or a dist-tag instead of latest
   default. `auto` also installs the update in the background, and the new
   version runs from the next start.
 - `ONENOTE_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it off.
-- It is off in CI (when `CI` is set) and when `NODE_ENV=test`.
+- It is off in CI (when `CI` is set), when `NODE_ENV=test`, and under `sudo`.
 - A copy that is not a global install (a project's dependency, `npx`, `bunx`,
   a checkout) gets no notice and is never touched: there the project's
   lockfile decides. `onenote upgrade` leaves it alone and says how to update
   it.
 
-The last check is kept in `~/.cache/onenote/update-check.txt`
-(`%LOCALAPPDATA%\onenote\` on Windows). The levels and the rules behind them:
+Each installed copy keeps its last check in
+`~/.cache/onenote/update-check-<id>.txt` (`%LOCALAPPDATA%\onenote\` on
+Windows). The check and any install run in that directory with only the
+variables they need, so a project's `.env` never reaches them. `onenote
+upgrade` waits for an update that is being installed in the background
+instead of installing beside it. The levels and the rules behind them:
 [docs/updates.md](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
 
 ## Roadmap
