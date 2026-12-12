@@ -7,6 +7,13 @@
 
 mod js_fallback;
 mod runtime;
+// The read-only commands that ask Microsoft Graph, and what they need.
+mod auth;
+mod commands;
+mod graph;
+mod json;
+mod jsurl;
+mod refs;
 // Update notices and `onenote upgrade` (README "Updates"). Unused here: its
 // `poll` and the `version_on_disk` it reads, for long-running processes,
 // which onenote has none of, and `TEMPLATE`, which names the template version
@@ -47,7 +54,6 @@ fn native() -> bool {
 }
 
 /// What a ported command needs to know about the machine.
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 struct Machine {
     /// The package directory: the JavaScript lives there, and so do the
     /// search index and the caches.
@@ -141,6 +147,21 @@ fn answer(command: impl FnOnce() -> Result<String, HandBack>, updates: Option<up
     }
 }
 
+/// `answer` for a command that may also fail the way the TypeScript does:
+/// stdout, stderr and the exit code, worked out before any of it is printed.
+fn reply(command: impl FnOnce() -> Result<commands::Output, HandBack>, updates: Option<update_check::Updates>) {
+    if let Some(output) = js_fallback::attempt(command) {
+        let mut stdout = std::io::stdout().lock();
+        let _ = stdout.write_all(output.stdout.as_bytes()).and_then(|()| stdout.flush());
+        let mut stderr = std::io::stderr().lock();
+        let _ = stderr.write_all(output.stderr.as_bytes()).and_then(|()| stderr.flush());
+        if let Some(updates) = updates {
+            updates.finish();
+        }
+        std::process::exit(output.code);
+    }
+}
+
 /// Whether `onenote upgrade <args>` is one the JavaScript's `upgrade`
 /// command reads the same way: `--check`, and `--to <version>` or
 /// `--to=<version>`, each at most once. Anything else (`--help`, an option
@@ -191,6 +212,13 @@ fn main() {
             Some("search") => answer(|| search(&args[1..]), updates),
             // Exactly `auth setup`; with anything more it is yargs's.
             Some("auth") if args[1..] == ["setup"] => answer(auth_setup, updates),
+            // The read-only commands (rs/src/commands.rs), in the spellings
+            // it takes.
+            Some("ls" | "list" | "notebooks" | "sections" | "section-groups" | "pages" | "auth") => {
+                if let Some(command) = commands::parse(args) {
+                    reply(|| commands::run(&command, &machine()?), updates);
+                }
+            }
             _ => {}
         }
     }

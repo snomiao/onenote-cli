@@ -1,0 +1,18 @@
+[
+  {
+    "id": "1-00000102-0000-4000-8000-000000000102",
+    "displayName": "Team Notes",
+    "webUrl": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Shared/Team%20Notes",
+    "lastModifiedDateTime": "2026-02-11T08:00:00.1234567Z"
+  },
+  {
+    "id": "1-00000103-0000-4000-8000-000000000103",
+    "displayName": "Personal",
+    "webUrl": "https://onedrive.live.com/redir.aspx?cid=0123456789abcdef&page=edit&resid=0123456789ABCDEF!123",
+    "lastModifiedDateTime": "2025-12-24T18:30:00Z"
+  },
+  {
+    "id": "1-00000104-0000-4000-8000-000000000104",
+    "displayName": "Scratch"
+  }
+]

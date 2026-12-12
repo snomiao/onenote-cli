@@ -64,11 +64,16 @@ fn mentions(content: &[u8], name: &[u8]) -> bool {
 /// A file that cannot define any of the variables that matter: it is not
 /// there, or none of their names is anywhere in it.
 fn harmless(file: &Path) -> Result<(), HandBack> {
+    free_of(file, &NAMES_THAT_MATTER)
+}
+
+/// A file that is not there, or that has none of `words` anywhere in it.
+fn free_of(file: &Path, words: &[&[u8]]) -> Result<(), HandBack> {
     match fs::metadata(file) {
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
         Ok(meta) if meta.is_file() => {
             let content = fs::read(file).map_err(|_| HandBack)?;
-            if NAMES_THAT_MATTER.iter().any(|name| mentions(&content, name)) {
+            if words.iter().any(|name| mentions(&content, name)) {
                 Err(HandBack)
             } else {
                 Ok(())
@@ -134,6 +139,22 @@ pub fn plain(package_root: &Path) -> Result<(), HandBack> {
     }
     for name in PACKAGE_DOTENV_FILES {
         harmless(&package_root.join(name))?;
+    }
+    Ok(())
+}
+
+/// `Ok` when no .env file that bun or src/auth.ts loads mentions any of
+/// `words` (in any case): the commands that talk to Graph read more
+/// variables than the search (the client id, proxies, the home directory,
+/// the language of yargs's messages), and the same rule keeps them from
+/// being set behind their back. Run after `plain`.
+pub fn dotenv_without(package_root: &Path, words: &[&[u8]]) -> Result<(), HandBack> {
+    let cwd = std::env::current_dir().map_err(|_| HandBack)?;
+    for name in BUN_DOTENV_FILES {
+        free_of(&cwd.join(name), words)?;
+    }
+    for name in PACKAGE_DOTENV_FILES {
+        free_of(&package_root.join(name), words)?;
     }
     Ok(())
 }

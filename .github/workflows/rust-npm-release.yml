@@ -64,7 +64,9 @@ jobs:
       # Rust against TypeScript, on the binaries that were just built, on
       # Linux, macOS and Windows (rs/parity.gen.mjs says what the cases are;
       # nothing in them reaches Microsoft, and every case that would sync
-      # runs with an empty home, without a token). rs/parity/proof.sh runs,
+      # runs with an empty home, without a token; the read-only Graph
+      # commands run against a stand-in for Graph on 127.0.0.1 with a
+      # made-up sign-in, rs/parity-graph.gen.mjs). rs/parity/proof.sh runs,
       # side by side, in bash (Git Bash on Windows):
       #   - every case, TypeScript against the binary;
       #   - the binary alone against a stand-in package, which fails unless
@@ -99,6 +101,9 @@ jobs:
       # on every system (it prints the setup guide and needs nothing); it is
       # the one ported command that can run on a machine with no index.
       # --help is yargs's, so the binary hands it to the JavaScript.
+      # `ls` with a path three deep fails before it signs in or asks Graph,
+      # so the binary prints yargs's help and the error itself (exit 1)
+      # anywhere; every other read-only command needs a token.
       # `onenote search` is not run here on purpose: without an index the
       # TypeScript starts a sync, and on a machine that is signed in that is
       # a real one. (It is native on Linux and macOS and handed back on
@@ -107,6 +112,7 @@ jobs:
         [handback] onenote-cli --help => List notebooks, sections, or pages
         [native] onenote auth setup => === onenote-cli OAuth Setup ===
         [native] onenote-cli auth setup => onenote auth login
+        [1] [native] onenote ls Work/Meetings/Retro => points to a page, not a listable container
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): `auth setup` is the binary's own; what it
       # hands back to src/index.ts, which is TypeScript and runs on bun only,

@@ -6628,7 +6628,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: list with a path",
@@ -6646,7 +6646,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: notebooks list",
@@ -6665,7 +6665,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: notebooks without a subcommand",
@@ -6701,7 +6701,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: section-groups list",
@@ -6719,7 +6719,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: pages list",
@@ -6740,7 +6740,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: pages update with a bad action",
@@ -7055,7 +7055,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: auth whoami",
@@ -7073,7 +7073,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: auth without a subcommand",
