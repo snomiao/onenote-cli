@@ -821,18 +821,22 @@ back("search yargs: an option before the command", YARGS, ["-g", "search", "plan
 // ── everything else is the JavaScript's ──────────────────────────────────────
 
 const NOT_PORTED = "not ported";
+// The read-only Graph commands are ported (rs/parity-graph.gen.mjs has their
+// cases); with the empty HOME of these cases there is no config.json, which
+// the TypeScript writes before it says that a client id is needed.
+const NO_CONFIG = "no config.json: the TypeScript writes one first";
 back("cli: no command", "yargs's usage error", []);
 back("cli: --help", "yargs's", ["--help"]);
 back("cli: -h", "yargs's", ["-h"]);
 back("cli: --version", "yargs's; it reads the version from package.json", ["--version"]);
 back("cli: an unknown command", "yargs's usage error", ["frobnicate"]);
-back("cli: ls", NOT_PORTED, ["ls"]);
-back("cli: list with a path", NOT_PORTED, ["list", "Work/Meetings"]);
-back("cli: notebooks list", NOT_PORTED, ["notebooks", "list", "--json"]);
+back("cli: ls", NO_CONFIG, ["ls"]);
+back("cli: list with a path", NO_CONFIG, ["list", "Work/Meetings"]);
+back("cli: notebooks list", NO_CONFIG, ["notebooks", "list", "--json"]);
 back("cli: notebooks without a subcommand", "yargs's usage error", ["notebooks"]);
-back("cli: sections list", NOT_PORTED, ["sections", "ls", "Work"]);
-back("cli: section-groups list", NOT_PORTED, ["section-groups", "list"]);
-back("cli: pages list", NOT_PORTED, ["pages", "list", "Work/Meetings", "--limit", "3"]);
+back("cli: sections list", NO_CONFIG, ["sections", "ls", "Work"]);
+back("cli: section-groups list", NO_CONFIG, ["section-groups", "list"]);
+back("cli: pages list", NO_CONFIG, ["pages", "list", "Work/Meetings", "--limit", "3"]);
 back("cli: pages update with a bad action", "yargs's usage error", ["pages", "update", "x", "-t", "body", "-a", "erase", "-c", "y"]);
 back("cli: read", NOT_PORTED, ["read", "Work/Meetings/Retro"]);
 back("cli: rename with an ID", NOT_PORTED, ["rename", "0-1234567890abcdef", "New name"]);
@@ -868,8 +872,8 @@ back("auth setup: one word more", YARGS, ["auth", "setup", "now"]);
 back("auth setup: an option", YARGS, ["auth", "setup", "--json"]);
 back("auth setup: ONENOTE_CLI_NO_NATIVE=1", "the user's way out", ["auth", "setup"], { env: { ONENOTE_CLI_NO_NATIVE: "1" } });
 back("auth setup: a bunfig.toml here", "bun reads it; it can preload scripts", ["auth", "setup"], { files: { "bunfig.toml": "# nothing\n" } });
-back("cli: auth list", NOT_PORTED, ["auth", "list"]);
-back("cli: auth whoami", NOT_PORTED, ["auth", "whoami"]);
+back("cli: auth list", NO_CONFIG, ["auth", "list"]);
+back("cli: auth whoami", NO_CONFIG, ["auth", "whoami"]);
 back("cli: auth without a subcommand", "yargs's usage error", ["auth"]);
 back("cli: SEARCH in capitals is no command", "yargs's usage error", ["SEARCH", "plan"], NOTES);
 

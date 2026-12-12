@@ -30,9 +30,13 @@ onenote search "visa interview"
 
 `onenote` is a native binary on Linux, macOS and Windows, x64 and arm64; the
 install picks the right one. It answers `onenote search` from the local index
-(Linux and macOS) and `onenote auth setup` itself, in a few milliseconds.
-Every other command still runs the TypeScript, exactly as before, so
-[bun](https://bun.sh) has to be installed.
+(Linux and macOS) and `onenote auth setup` itself, in a few milliseconds, and
+so the commands that read from OneNote: `ls`, `notebooks list|get`,
+`sections list|get`, `section-groups list`, `pages list|get`, `auth whoami`
+and `auth list`, as long as the token from your last sign-in is still valid.
+Every other command, and any of those when the token has to be refreshed,
+still runs the TypeScript, exactly as before, so [bun](https://bun.sh) has to
+be installed.
 
 ### Manual
 
