@@ -1,13 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { getAccessToken } from "./auth";
+import { graphBase } from "./graph-base";
 import {
   isOneNoteResourceUrl,
   renderHtmlForRead,
   renderResourceForRead,
 } from "./read-render";
 
-const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
+const GRAPH_BASE = graphBase();
 
 const PKG_ROOT = dirname(import.meta.dir);
 const PKG_CACHE_DIR = join(PKG_ROOT, ".onenote");

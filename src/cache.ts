@@ -1,6 +1,7 @@
 import prettyBytes from "pretty-bytes";
 import { getAccessToken, listAccounts, setCurrentAccount } from "./auth";
 import { listNotebooks } from "./graph";
+import { graphBase } from "./graph-base";
 import { readFile, writeFile, mkdir, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -53,7 +54,7 @@ async function graphFetchRaw(path: string): Promise<Response> {
   const token = await getAccessToken();
   const url = path.startsWith("http")
     ? path
-    : `https://graph.microsoft.com/v1.0${path}`;
+    : `${graphBase()}${path}`;
   // Retry on 429 with bounded backoff. Total max wait: ~3 min before giving up so the
   // calling section moves on rather than blocking the whole sync.
   for (let attempt = 0; attempt < 3; attempt++) {
