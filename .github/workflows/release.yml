@@ -168,6 +168,7 @@ jobs:
         [handback] onenote-cli --help => List notebooks, sections, or pages
         [native] onenote auth setup => === onenote-cli OAuth Setup ===
         [native] onenote-cli auth setup => onenote auth login
+        [1] [native] onenote ls Work/Meetings/Retro => points to a page, not a listable container
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): `auth setup` is the binary's own; what it
       # hands back to src/index.ts, which is TypeScript and runs on bun only,
