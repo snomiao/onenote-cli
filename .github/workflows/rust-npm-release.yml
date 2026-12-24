@@ -118,12 +118,13 @@ jobs:
       # `#!/usr/bin/env node`): `auth setup` is the binary's own; what it
       # hands back to src/index.ts, which is TypeScript and runs on bun only,
       # says so. The first line is the first run after the install, through the
-      # package manager's command script. pnpm's sets NODE_PATH, and with a
-      # NODE_* variable set the binary leaves everything but `auth setup` to
-      # bun: there the first `onenote --help` says that it needs bun, and the
-      # next, which starts the binary directly, prints the help.
+      # package manager's command script, and has to be the same with each of
+      # them. pnpm's sets NODE_PATH, and with a NODE_* variable set the binary
+      # hands every command back: there the first run says that it needs bun,
+      # whatever the command, and the next ones, which start the binary
+      # directly, answer. So it is a command that is handed back anyway.
       smoke-node-only: |
-        onenote auth setup => === onenote-cli OAuth Setup ===
+        [127] onenote pages create --no-md => onenote needs bun for pages: https://bun.sh
         [native] onenote --help => List notebooks, sections, or pages
         [native] onenote-cli auth setup => === onenote-cli OAuth Setup ===
         [127] [handback] onenote-cli pages create --no-md => onenote-cli needs bun for pages: https://bun.sh
