@@ -119,6 +119,7 @@ jobs:
       # hands back to src/index.ts, which is TypeScript and runs on bun only,
       # says so.
       smoke-node-only: |
-        [native] onenote --help => List notebooks, sections, or pages
+        onenote --help => List notebooks, sections, or pages
+        [native] onenote-cli --help => List notebooks, sections, or pages
         [native] onenote auth setup => === onenote-cli OAuth Setup ===
         [127] [handback] onenote-cli pages create --no-md => onenote-cli needs bun for pages: https://bun.sh

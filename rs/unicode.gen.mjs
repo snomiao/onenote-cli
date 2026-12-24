@@ -10,6 +10,13 @@
 //   bun rs/unicode.gen.mjs            rewrite rs/src/unicode.rs
 //   bun rs/unicode.gen.mjs --check    fail if this bun says otherwise
 //
+// A bun with a later Unicode than the table's (bun 1.5: 18, where bun 1.4 has
+// 17) has more characters, and cannot write the table again as long as its
+// RegExp is behind its ICU. The binary hands back every code point the table
+// leaves unassigned, so --check then holds what the table does claim against
+// that bun: the lower case of every code point it assigns, and what those of
+// SIGMA_BLOCKS are to a capital sigma.
+//
 // For every code point it records:
 // - String.fromCodePoint(c).toLowerCase() where that is not c itself;
 // - whether bun's RegExp counts c as unassigned (\p{Cn});
@@ -69,6 +76,58 @@ const ranges = (test) => {
   return found;
 };
 const surrogate = (code) => code >= 0xd800 && code <= 0xdfff;
+
+/** What rs/src/unicode.rs has now. */
+const recorded = () => {
+  const source = fs.existsSync(TARGET) ? fs.readFileSync(TARGET, "utf8") : "";
+  const table = (name) => {
+    const body = source.match(new RegExp(`static ${name}: [^=]*= \\[\\r?\\n([^\\]]*)\\];`))?.[1];
+    if (body === undefined) throw new Error(`rs/src/unicode.rs has no table ${name}`);
+    return body;
+  };
+  const pairs = (name) => [...table(name).matchAll(/\((0x[0-9a-f]+), (0x[0-9a-f]+)\)/g)].map(([, a, b]) => [Number(a), Number(b)]);
+  const text = (literal) => literal.replace(/\\u\{([0-9a-f]+)\}/g, (_, code) => String.fromCodePoint(Number.parseInt(code, 16)));
+  return {
+    version: source.match(/VERSION: &str = "([^"]*)"/)?.[1],
+    lower: new Map([...table("LOWER").matchAll(/\((0x[0-9a-f]+), "([^"]*)"\)/g)].map(([, code, to]) => [Number(code), text(to)])),
+    assigned: pairs("ASSIGNED"),
+    blocks: pairs("SIGMA_BLOCKS"),
+    cased: pairs("SIGMA_CASED"),
+    passed: pairs("SIGMA_PASSED"),
+  };
+};
+if (check && Number(unicode) > Number(recorded().version)) {
+  const table = recorded();
+  const within = (list, code) => list.some(([a, b]) => code >= a && code <= b);
+  const wrong = [];
+  let held = 0;
+  let later = 0;
+  for (const [from, to] of table.assigned) {
+    for (let code = from; code <= to; code++) {
+      if (surrogate(code)) continue;
+      const ch = String.fromCodePoint(code);
+      const name = `U+${code.toString(16).toUpperCase()}`;
+      held++;
+      if (ch.toLowerCase() !== (table.lower.get(code) ?? ch)) wrong.push(`${name}: lower case`);
+      if (!within(table.blocks, code)) continue;
+      const cased = (ch + "\u03a3").toLowerCase().endsWith("\u03c2");
+      const passed = !cased && ("A" + ch + "\u03a3").toLowerCase().endsWith("\u03c2");
+      if (cased !== within(table.cased, code) || passed !== within(table.passed, code)) wrong.push(`${name}: beside a capital sigma`);
+    }
+  }
+  for (let code = 0; code <= 0x10ffff; code++) {
+    const ch = String.fromCodePoint(code);
+    if (!surrogate(code) && !within(table.assigned, code) && ch.toLowerCase() !== ch) later++;
+  }
+  // Every row was read: none is outside what the table assigns.
+  if (table.lower.size < 1000 || held < 290_000 || [...table.lower.keys()].some((code) => !within(table.assigned, code))) wrong.push("rs/src/unicode.rs could not be read whole");
+  if (wrong.length) {
+    console.error(`rs/src/unicode.rs (Unicode ${table.version}) is not what bun ${process.versions.bun} (Unicode ${unicode}) says of ${wrong.length} code point(s): ${wrong.slice(0, 40).join("; ")}. Add their blocks to lowercase_unsure in rs/src/js.rs`);
+    process.exit(1);
+  }
+  console.error(`rs/src/unicode.rs (Unicode ${table.version}) holds in bun ${process.versions.bun} (Unicode ${unicode}) for all ${held} code points it assigns; ${later} later lower case(s) are handed back`);
+  process.exit(0);
+}
 
 const lower = [];
 for (let code = 0; code <= 0x10ffff; code++) {
