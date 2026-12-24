@@ -1,0 +1,26 @@
+{
+  "extends": "reads",
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/drive/root:/Notebooks/Work:": [
+    {
+      "json": {
+        "id": "01ABC"
+      }
+    }
+  ],
+  "PATCH /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/drive/items/01ABC": [
+    {
+      "status": 423,
+      "json": {
+        "error": {
+          "code": "resourceLocked",
+          "message": "Locked",
+          "innerError": {
+            "date": "2026-03-08T09:05:07",
+            "request-id": "00000999-0000-4000-8000-000000000999",
+            "client-request-id": "00000998-0000-4000-8000-000000000998"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -15,9 +15,10 @@
 //! so a command handed back leaves nothing behind; the TypeScript then
 //! writes it itself.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::graph::{Fail, Graph, Res};
+use crate::graph::{Done, Fail, Graph, Res};
 use crate::json::{self, Json, Object};
 use crate::jsurl;
 use crate::HandBack;
@@ -35,18 +36,31 @@ pub struct Session {
     /// The notebook list to write to `.onenote/notebooks.json`, when the
     /// TypeScript would have written it.
     pending: Option<String>,
+    /// The package directory, for what is kept in it.
+    pub package_root: PathBuf,
+    /// `notebookBaseCache`: where a notebook is now, by its name.
+    pub bases: HashMap<String, Option<String>>,
 }
 
 /// Where Graph keeps an item: `/me`, or `/sites/<site id>`.
+/// With it the name it was found under, `None` for undefined.
 pub struct Found {
     pub api_base: String,
     pub id: String,
+    pub name: Option<Json>,
+}
+
+impl Found {
+    /// An id used as it is.
+    fn direct(id: &str) -> Found {
+        Found { api_base: "/me".into(), id: id.into(), name: None }
+    }
 }
 
 impl Session {
     /// `patient`: see `Graph`.
     pub fn new(package_root: &Path, patient: bool) -> Result<Session, HandBack> {
-        Ok(Session { graph: Graph::new(patient)?, cache_file: package_root.join(".onenote").join("notebooks.json"), pending: None })
+        Ok(Session { graph: Graph::new(patient)?, cache_file: package_root.join(".onenote").join("notebooks.json"), pending: None, package_root: package_root.to_path_buf(), bases: HashMap::new() })
     }
 
     /// Writes what the command would have written by now. `HandBack` if it
@@ -61,10 +75,17 @@ impl Session {
         Ok(())
     }
 
+    /// A request that changes something (`Graph::change`), after everything
+    /// that could still fail: from here on nothing is handed back.
+    pub fn change(&mut self, method: &str, path: &str, body: Option<(&str, &str)>) -> Res<Done> {
+        self.finish()?;
+        self.graph.change(method, path, body)
+    }
+
     /// `(await graphFetch(path)).json().value`, for a list: `None` when
     /// there is none (`?? []`). Anything else than an array there is not
     /// reproduced.
-    fn list(&mut self, path: &str) -> Res<Option<Vec<Json>>> {
+    pub fn list(&mut self, path: &str) -> Res<Option<Vec<Json>>> {
         match self.graph.get(path)? {
             Json::Null => Err(Fail::HandBack),
             Json::Obj(data) => match data.get("value") {
@@ -139,28 +160,39 @@ impl Session {
     pub fn notebook(&mut self, reference: &str) -> Res<Found> {
         if !is_web_address(reference) {
             if looks_like_notebook_id(reference) {
-                return Ok(Found { api_base: "/me".into(), id: reference.into() });
+                return Ok(Found::direct(reference));
             }
             let path = self.by_path(reference)?;
             return match path.notebook_id.filter(|id| !id.is_empty()) {
-                Some(id) => Ok(Found { api_base: path.api_base, id }),
+                Some(id) => Ok(Found { api_base: path.api_base, id, name: path.notebook_name }),
                 None => Err(Fail::Error(format!("Path '{reference}' does not resolve to a notebook."))),
             };
         }
         let parsed = parse_onenote_url(reference)?;
         if let Some(id) = parsed.notebook_id.filter(|id| !id.is_empty()) {
-            return Ok(Found { api_base: "/me".into(), id });
+            return Ok(Found { api_base: "/me".into(), id, name: parsed.notebook_name.map(Json::Str) });
         }
         let (Some(site_ref), Some(name)) = (truthy(&parsed.site_ref), truthy(&parsed.notebook_name)) else {
             return Err(Fail::Error("URL does not point to a notebook with a resolvable name.".into()));
         };
         let site_id = self.graph.site_id(site_ref)?;
-        // resolveSharePointNotebook
+        match self.sharepoint_notebook(&site_id, name)? {
+            Some(found) => Ok(found),
+            None => Err(Fail::Error(format!("Notebook '{name}' not found."))),
+        }
+    }
+
+    /// `resolveSharePointNotebook(siteId, name)`
+    pub fn sharepoint_notebook(&mut self, site_id: &str, name: &str) -> Res<Option<Found>> {
         let path = format!("/sites/{site_id}/onenote/notebooks?$filter=displayName eq '{}'&$select=id,displayName&$top=50", odata_escape(name));
         let items = self.list(&path)?.unwrap_or_default();
         match &items[..] {
-            [] => Err(Fail::Error(format!("Notebook '{name}' not found."))),
-            [notebook] => Ok(Found { api_base: format!("/sites/{site_id}"), id: id_of(notebook)? }),
+            [] => Ok(None),
+            [notebook] => Ok(Some(Found {
+                api_base: format!("/sites/{site_id}"),
+                id: id_of(notebook)?,
+                name: Some(notebook.prop_nullish("displayName").map_err(|_| HandBack)?.cloned().unwrap_or_else(|| json::string(name))),
+            })),
             _ => {
                 let mut lines = Vec::new();
                 for notebook in &items {
@@ -181,11 +213,11 @@ impl Session {
             if reference.contains('/') || !looks_like_graph_id(reference) {
                 let path = self.by_path(reference)?;
                 return match path.section_id.filter(|id| !id.is_empty()) {
-                    Some(id) => Ok(Found { api_base: path.api_base, id }),
+                    Some(id) => Ok(Found { api_base: path.api_base, id, name: path.section_name }),
                     None => Err(Fail::Error(format!("Path '{reference}' does not resolve to a section (need notebook/section)."))),
                 };
             }
-            return Ok(Found { api_base: "/me".into(), id: reference.into() });
+            return Ok(Found::direct(reference));
         }
         let parsed = parse_onenote_url(reference)?;
         if let Some(site_ref) = truthy(&parsed.site_ref) {
@@ -194,12 +226,13 @@ impl Session {
             let name = parsed.section_name.as_ref().or(parsed.file_name.as_ref()).filter(|name| !name.is_empty());
             if let Some(name) = name {
                 if let Some(section) = self.sharepoint_section(&site_id, name, parsed.section_guid.as_deref())? {
-                    return Ok(Found { api_base: format!("/sites/{site_id}"), id: id_of(&section)? });
+                    return Ok(Found { api_base: format!("/sites/{site_id}"), id: id_of(&section)?, name: name_of(&section)? });
                 }
             }
         }
         if let Some(guid) = truthy(&parsed.section_guid) {
-            return Ok(Found { api_base: "/me".into(), id: format!("0-{guid}") });
+            let name = parsed.section_name.clone().or(parsed.file_name.clone()).map(Json::Str);
+            return Ok(Found { api_base: "/me".into(), id: format!("0-{guid}"), name });
         }
         Err(Fail::Error("URL does not point to a specific section.".into()))
     }
@@ -210,11 +243,11 @@ impl Session {
             if reference.contains('/') || !looks_like_graph_id(reference) {
                 let path = self.by_path(reference)?;
                 return match path.page_id.filter(|id| !id.is_empty()) {
-                    Some(id) => Ok(Found { api_base: path.api_base, id }),
+                    Some(id) => Ok(Found { api_base: path.api_base, id, name: path.page_title }),
                     None => Err(Fail::Error(format!("Path '{reference}' does not resolve to a page (need notebook/section/page)."))),
                 };
             }
-            return Ok(Found { api_base: "/me".into(), id: reference.into() });
+            return Ok(Found::direct(reference));
         }
         let parsed = parse_onenote_url(reference)?;
         let (Some(site_ref), Some(section_name), Some(title)) = (truthy(&parsed.site_ref), truthy(&parsed.section_name), truthy(&parsed.page_title)) else {
@@ -224,39 +257,44 @@ impl Session {
         let Some(section) = self.sharepoint_section(&site_id, section_name, parsed.section_guid.as_deref())? else {
             return Err(Fail::Error(format!("Section '{section_name}' not found.")));
         };
-        let section_id = id_of(&section)?;
-        // resolveSharePointPage
+        match self.sharepoint_page(&site_id, &id_of(&section)?, title, parsed.page_guid.as_deref())? {
+            Some(found) => Ok(found),
+            None => {
+                let label = template(section.prop("displayName").map_err(|_| HandBack)?)?;
+                Err(Fail::Error(format!("Page '{title}' not found in section '{label}'.")))
+            }
+        }
+    }
+
+    /// `resolveSharePointPage(siteId, sectionId, title, guid)`
+    pub fn sharepoint_page(&mut self, site_id: &str, section_id: &str, title: &str, guid: Option<&str>) -> Res<Option<Found>> {
         let path = format!("/sites/{site_id}/onenote/sections/{section_id}/pages?$filter=title eq '{}'&$select=id,title,links&$top=50", odata_escape(title));
         let items = self.list(&path)?.unwrap_or_default();
-        let page = match &items[..] {
-            [] => {
-                let label = template(section.prop("displayName").map_err(|_| HandBack)?)?;
-                return Err(Fail::Error(format!("Page '{title}' not found in section '{label}'.")));
-            }
-            [page] => page.clone(),
-            _ => match truthy(&parsed.page_guid) {
-                None => items[0].clone(),
-                Some(guid) => {
-                    let mut chosen = None;
-                    for page in &items {
-                        if client_url_names(page, "page-id", guid)? {
-                            chosen = Some(page.clone());
-                            break;
-                        }
-                    }
-                    chosen.unwrap_or_else(|| items[0].clone())
-                }
-            },
+        let mut page = match items.first() {
+            None => return Ok(None),
+            Some(first) => first,
         };
+        if let Some(guid) = guid.filter(|guid| items.len() > 1 && !guid.is_empty()) {
+            for item in &items {
+                if client_url_names(item, "page-id", guid)? {
+                    page = item;
+                    break;
+                }
+            }
+        }
         // mapOne reads these, and throws for a page that is null.
         if matches!(page, Json::Null) {
             return Err(Fail::HandBack);
         }
-        Ok(Found { api_base: format!("/sites/{site_id}"), id: id_of(&page)? })
+        Ok(Some(Found {
+            api_base: format!("/sites/{site_id}"),
+            id: id_of(page)?,
+            name: Some(page.prop_nullish("title").map_err(|_| HandBack)?.cloned().unwrap_or_else(|| json::string("(untitled)"))),
+        }))
     }
 
     /// `resolveSharePointSection(siteId, name, guid)`
-    fn sharepoint_section(&mut self, site_id: &str, name: &str, guid: Option<&str>) -> Res<Option<Json>> {
+    pub fn sharepoint_section(&mut self, site_id: &str, name: &str, guid: Option<&str>) -> Res<Option<Json>> {
         let path = format!("/sites/{site_id}/onenote/sections?$filter=displayName eq '{}'&$select=id,displayName,links&$top=50", odata_escape(name));
         let items = self.list(&path)?.unwrap_or_default();
         if items.is_empty() {
@@ -274,7 +312,7 @@ impl Session {
 
     /// `getCachedNotebooks(force)`: the notebook list, from the file when it
     /// is less than a day old.
-    fn cached_notebooks(&mut self, force: bool) -> Res<Vec<Json>> {
+    pub fn cached_notebooks(&mut self, force: bool) -> Res<Vec<Json>> {
         if !force {
             if let Some(notebooks) = self.read_cache()? {
                 return Ok(notebooks);
@@ -358,7 +396,7 @@ impl Session {
     }
 
     /// `resolveByPath(path)`
-    fn by_path(&mut self, path: &str) -> Res<ByPath> {
+    pub fn by_path(&mut self, path: &str) -> Res<ByPath> {
         let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
         if segments.is_empty() {
             return Err(Fail::Error("Empty path.".into()));
@@ -410,9 +448,17 @@ impl Session {
                 self.notebook(url)?
             }
             Some(url) if url.truthy() => return Err(Fail::HandBack),
-            _ => Found { api_base: "/me".into(), id: id_of(notebook)? },
+            _ => Found { api_base: "/me".into(), id: id_of(notebook)?, name: Some(json::string(notebook_name)) },
         };
-        let mut out = ByPath { api_base: found.api_base.clone(), notebook_id: Some(found.id.clone()), section_id: None, page_id: None };
+        let mut out = ByPath {
+            api_base: found.api_base.clone(),
+            notebook_id: Some(found.id.clone()),
+            notebook_name: found.name.clone(),
+            section_id: None,
+            section_name: None,
+            page_id: None,
+            page_title: None,
+        };
         if segments.len() == 1 {
             return Ok(out);
         }
@@ -453,6 +499,7 @@ impl Session {
         let section = unique(candidates, "section", section_name, Some(notebook_name))?;
         let section_id = id_of(&section)?;
         out.section_id = Some(section_id.clone());
+        out.section_name = name_of(&section)?;
         if segments.len() == 2 {
             return Ok(out);
         }
@@ -466,15 +513,20 @@ impl Session {
         };
         let page = unique(pages, "page", title, Some(&format!("{notebook_name}/{section_name}")))?;
         out.page_id = Some(id_of(&page)?);
+        out.page_title = page.prop("title").map_err(|_| HandBack)?.cloned();
         Ok(out)
     }
 }
 
-struct ByPath {
-    api_base: String,
-    notebook_id: Option<String>,
-    section_id: Option<String>,
-    page_id: Option<String>,
+/// What a path led to; the names are `None` for undefined.
+pub struct ByPath {
+    pub api_base: String,
+    pub notebook_id: Option<String>,
+    pub notebook_name: Option<Json>,
+    pub section_id: Option<String>,
+    pub section_name: Option<Json>,
+    pub page_id: Option<String>,
+    pub page_title: Option<Json>,
 }
 
 /// `uniqueOrThrow(items, kind, name, parent)`
@@ -558,8 +610,25 @@ fn client_url_names(item: &Json, key: &str, guid: &str) -> Result<bool, HandBack
     Ok(found.unwrap_or_default().to_ascii_lowercase() == guid)
 }
 
+/// `item.displayName`
+pub fn name_of(item: &Json) -> Result<Option<Json>, HandBack> {
+    Ok(item.prop("displayName").map_err(|_| HandBack)?.cloned())
+}
+
+/// `item.links?.oneNoteWebUrl?.href`, where null and undefined are both `None`.
+pub fn web_url_of(item: &Json) -> Result<Option<Json>, HandBack> {
+    let mut at = item;
+    for key in ["links", "oneNoteWebUrl", "href"] {
+        match at.prop_nullish(key).map_err(|_| HandBack)? {
+            Some(value) => at = value,
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(at.clone()))
+}
+
 /// An id, put into a path with a template literal.
-fn id_of(item: &Json) -> Result<String, HandBack> {
+pub fn id_of(item: &Json) -> Result<String, HandBack> {
     match item.prop("id").map_err(|_| HandBack)? {
         Some(Json::Str(id)) => Ok(id.clone()),
         _ => Err(HandBack),
@@ -567,19 +636,19 @@ fn id_of(item: &Json) -> Result<String, HandBack> {
 }
 
 /// What a template literal makes of a value (`undefined` for a missing one).
-fn template(value: Option<&Json>) -> Result<String, HandBack> {
+pub fn template(value: Option<&Json>) -> Result<String, HandBack> {
     match value {
         None => Ok("undefined".into()),
         Some(value) => value.to_js_string().ok_or(HandBack),
     }
 }
 
-fn truthy(value: &Option<String>) -> Option<&str> {
+pub fn truthy(value: &Option<String>) -> Option<&str> {
     value.as_deref().filter(|value| !value.is_empty())
 }
 
 /// `/^https?:\/\//i.test(text)`
-fn is_web_address(text: &str) -> bool {
+pub fn is_web_address(text: &str) -> bool {
     let starts = |prefix: &str| text.get(..prefix.len()).is_some_and(|start| start.eq_ignore_ascii_case(prefix));
     starts("http://") || starts("https://")
 }
@@ -591,7 +660,7 @@ fn looks_like_notebook_id(text: &str) -> bool {
 }
 
 /// `/^[0-9]-[0-9a-f-]{10,}(?:![0-9]-[0-9a-f-]{10,})?$/i`
-fn looks_like_graph_id(text: &str) -> bool {
+pub fn looks_like_graph_id(text: &str) -> bool {
     let part = |part: &str| {
         let bytes = part.as_bytes();
         bytes.len() >= 12 && bytes[0].is_ascii_digit() && bytes[1] == b'-' && bytes[2..].iter().all(|b| b.is_ascii_hexdigit() || *b == b'-')
@@ -626,6 +695,7 @@ pub fn normalize_ref(text: &str) -> &str {
 /// What `parseOneNoteUrl` finds in an address (the fields the resolvers read).
 #[derive(Debug, Default, PartialEq)]
 pub struct Parsed {
+    pub kind: Kind,
     pub section_guid: Option<String>,
     pub page_guid: Option<String>,
     pub notebook_id: Option<String>,
@@ -634,12 +704,25 @@ pub struct Parsed {
     pub notebook_name: Option<String>,
     pub section_name: Option<String>,
     pub page_title: Option<String>,
+    /// The Graph ids in Doc.aspx's `wdsectionfileid` and `wdpartid`.
+    pub graph_section_id: Option<String>,
+    pub graph_page_id: Option<String>,
+}
+
+/// `type`
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Kind {
+    Page,
+    Section,
+    Notebook,
+    #[default]
+    Unknown,
 }
 
 /// Regular-expression searches of parseOneNoteUrl, written out. Each works on
 /// characters; the patterns' classes are all ASCII, so this finds what the
 /// JavaScript finds in UTF-16.
-mod scan {
+pub mod scan {
     /// The first place at or after `from` where `literal` stands (ASCII, any
     /// case) and `then` accepts what follows it.
     pub fn find<T>(chars: &[char], literal: &str, from: usize, mut then: impl FnMut(usize) -> Option<T>) -> Option<T> {
@@ -840,8 +923,21 @@ pub fn parse_onenote_url(url: &str) -> Result<Parsed, HandBack> {
         }
     }
 
-    // The Graph ids in wdsectionfileid and wdpartid only decide the type of
-    // the address, which none of the resolvers reads.
+    // /wdsectionfileid=\{?(guid)\}?/i and /wdpartid=\{?(guid)\}?\{(\d+)\}/i
+    let guid_at = |at: usize| {
+        let at = if chars.get(at) == Some(&'{') { at + 1 } else { at };
+        scan::guid(&chars, at).then(|| (scan::text(&chars, at, at + 36).to_ascii_lowercase(), at + 36))
+    };
+    if let Some((file, _)) = scan::find(&chars, "wdsectionfileid=", 0, guid_at) {
+        out.graph_section_id = Some(format!("1-{file}"));
+        let part = scan::find(&chars, "wdpartid=", 0, |at| {
+            let (guid, end) = guid_at(at)?;
+            let end = if chars.get(end) == Some(&'}') { end + 1 } else { end };
+            let digits = scan::run(&chars, end + 1, |c| c.is_ascii_digit());
+            (chars.get(end) == Some(&'{') && digits > 0 && chars.get(end + 1 + digits) == Some(&'}')).then(|| (guid, scan::text(&chars, end + 1, end + 1 + digits)))
+        });
+        out.graph_page_id = part.map(|(guid, revision)| format!("1-{}!{revision}-{file}", guid.replace('-', "")));
+    }
 
     if truthy(&out.section_name).is_none() && truthy(&out.file_name).is_some() && truthy(&out.section_guid).is_some() {
         out.section_name = out.file_name.clone();
@@ -852,6 +948,15 @@ pub fn parse_onenote_url(url: &str) -> Result<Parsed, HandBack> {
         let run = scan::run(&chars, at, hex_or_dash);
         (run > 0).then(|| format!("{}{}", scan::text(&chars, at - 2, at), scan::text(&chars, at, at + run)))
     });
+    out.kind = if out.graph_page_id.is_some() || (out.page_guid.is_some() && truthy(&out.section_guid).is_some()) {
+        Kind::Page
+    } else if truthy(&out.section_guid).is_some() || out.graph_section_id.is_some() {
+        Kind::Section
+    } else if out.notebook_id.is_some() || truthy(&out.notebook_name).is_some() {
+        Kind::Notebook
+    } else {
+        Kind::Unknown
+    };
     Ok(out)
 }
 

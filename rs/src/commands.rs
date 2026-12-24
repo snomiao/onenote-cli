@@ -1,219 +1,36 @@
-//! The read-only commands of src/index.ts: `ls`, `notebooks list|get`,
-//! `sections list|get`, `section-groups list`, `pages list|get`, `auth
-//! whoami` and `auth list`.
+//! The commands of src/index.ts that ask Microsoft Graph: `ls`, the
+//! `notebooks`, `sections`, `section-groups` and `pages` commands, `read`,
+//! `export`, `rm`, `cp` and `rename`; with them `auth whoami` and `auth
+//! list`, and yargs's own answers (`--help`, `--version`, a command line that
+//! is wrong).
 //!
-//! A command line is taken only in the spellings yargs reads one way: the
-//! command's own options, each once, with a value that is plainly a value.
-//! Anything else (`--help`, an option yargs does not know, a number where a
-//! name goes, which yargs turns into a number) is left to yargs.
+//! args.rs reads the command line, help.rs has what yargs prints. When a
+//! command fails, that is the command's help and the error, on stderr.
 //!
-//! When a command fails, yargs prints the command's help and the error on
-//! stderr. The help is the TypeScript's own (rs/src/help/, written by
-//! rs/help.gen.mjs from `--help`); it is in English and 80 columns wide only
-//! when no terminal is attached and no language is asked for, so a failure
-//! anywhere else is left to the JavaScript, which asks Graph again.
+//! A command that changes something at Microsoft settles beforehand all that
+//! could make it hand back: whether it can print an error here, the notebook
+//! list it has to write, the token, every item it has to find. `Graph::change`
+//! then sends the one request, and from there on everything ends here.
 
+use crate::args::{Values, Wrong};
+use crate::console::{self, Console, Errors};
 use crate::graph::Fail;
 use crate::json::{self, Json};
+use crate::markdown::markdown_to_html;
 use crate::refs::{normalize_ref, Session};
-use crate::{auth, jsurl, HandBack, Machine};
+use crate::render::{encode_uri_component, sha4};
+use crate::{auth, export, help, jsurl, read, HandBack, Machine};
 
-#[derive(Debug, PartialEq)]
-pub enum Command {
-    /// `ls [path]` and `list [path]`
-    Ls(Option<String>),
-    NotebooksList(Listing),
-    NotebooksGet(String),
-    SectionsList(Option<String>, Listing),
-    SectionsGet(String),
-    SectionGroupsList(Option<String>, Listing),
-    PagesList(Option<String>, Listing),
-    PagesGet(String),
-    Whoami,
-    Accounts,
-}
-
-/// `--json` and `--limit`.
-#[derive(Debug, Default, PartialEq)]
-pub struct Listing {
+/// The command's own values, in the names of src/index.ts.
+struct Listing {
     json: bool,
     limit: Option<usize>,
 }
 
-/// What a command prints, and its exit code.
-pub struct Output {
-    pub stdout: String,
-    pub stderr: String,
-    pub code: i32,
-}
-
-/// The help yargs prints with an error, for each command.
-fn help(command: &Command) -> &'static str {
-    match command {
-        Command::Ls(_) => include_str!("help/ls.txt"),
-        Command::NotebooksList(_) => include_str!("help/notebooks-list.txt"),
-        Command::NotebooksGet(_) => include_str!("help/notebooks-get.txt"),
-        Command::SectionsList(..) => include_str!("help/sections-list.txt"),
-        Command::SectionsGet(_) => include_str!("help/sections-get.txt"),
-        Command::SectionGroupsList(..) => include_str!("help/section-groups-list.txt"),
-        Command::PagesList(..) => include_str!("help/pages-list.txt"),
-        Command::PagesGet(_) => include_str!("help/pages-get.txt"),
-        // Neither throws anything that gets here.
-        Command::Whoami | Command::Accounts => "",
-    }
-}
-
-/// yargs-parser's `isNumber`: a word it turns into a number.
-fn numeric(word: &str) -> bool {
-    let lower = word.to_ascii_lowercase();
-    if lower.len() > 2 && lower.starts_with("0x") && lower[2..].bytes().all(|b| b.is_ascii_hexdigit()) {
-        return true;
-    }
-    if word.len() > 1 && word.starts_with('0') && word.as_bytes()[1] != b'.' {
-        return false;
-    }
-    // /^[-]?(?:\d+(?:\.\d*)?|\.\d+)(e[-+]?\d+)?$/
-    let b = word.strip_prefix('-').unwrap_or(word).as_bytes();
-    let digits = |at: usize| b[at.min(b.len())..].iter().take_while(|b| b.is_ascii_digit()).count();
-    let mut at = digits(0);
-    if at > 0 {
-        if b.get(at) == Some(&b'.') {
-            at += 1 + digits(at + 1);
-        }
-    } else if b.first() == Some(&b'.') && digits(1) > 0 {
-        at = 1 + digits(1);
-    } else {
-        return false;
-    }
-    if b.get(at) == Some(&b'e') {
-        let mut next = at + 1;
-        if matches!(b.get(next), Some(b'-' | b'+')) {
-            next += 1;
-        }
-        let exponent = digits(next);
-        if exponent == 0 {
-            return false;
-        }
-        at = next + exponent;
-    }
-    at == b.len()
-}
-
-/// A word yargs gives to the program as it is.
-fn plain(word: &str) -> bool {
-    !word.is_empty() && !word.starts_with('-') && !numeric(word) && !matches!(word, "help" | "true" | "false")
-}
-
-/// The options a command takes besides `--json` and `--limit`.
-#[derive(Clone, Copy, PartialEq)]
-enum Filter {
-    None,
-    /// `--notebook`, `--notebook-id`, `-n`
-    Notebook,
-    /// `--section`, `--section-id`, `-s`
-    Section,
-}
-
-/// The words after the command: at most `positionals` of them, and the
-/// options it has. `None` for anything else.
-fn read_words(words: &[String], positionals: usize, listing: bool, filter: Filter) -> Option<(Vec<String>, Listing, Option<String>)> {
-    let mut found = Vec::new();
-    let mut out = Listing::default();
-    let mut filtered = None;
-    let mut i = 0;
-    while i < words.len() {
-        let word = words[i].as_str();
-        // `--name=value`; a short option is taken only as `-n value`.
-        let (name, attached) = match word.split_once('=') {
-            Some((name, value)) if name.starts_with("--") => (name, Some(value)),
-            _ => (word, None),
-        };
-        let mut value = || -> Option<String> {
-            match attached {
-                Some(value) => Some(value.to_string()),
-                None => {
-                    i += 1;
-                    words.get(i).cloned()
-                }
-            }
-        };
-        match name {
-            "--json" if listing && attached.is_none() && !out.json => {
-                // A boolean takes a `true` or `false` after it.
-                if words.get(i + 1).is_some_and(|next| next == "true" || next == "false") {
-                    return None;
-                }
-                out.json = true;
-            }
-            "--limit" if listing && out.limit.is_none() => {
-                let limit = value()?;
-                if limit.is_empty() || limit.len() > 9 || !limit.bytes().all(|b| b.is_ascii_digit()) || (limit.len() > 1 && limit.starts_with('0')) {
-                    return None;
-                }
-                out.limit = Some(limit.parse().ok()?);
-            }
-            "--notebook" | "--notebook-id" | "-n" if filter == Filter::Notebook && filtered.is_none() => {
-                filtered = Some(value().filter(|value| plain(value))?);
-            }
-            "--section" | "--section-id" | "-s" if filter == Filter::Section && filtered.is_none() => {
-                filtered = Some(value().filter(|value| plain(value))?);
-            }
-            _ if plain(word) && found.len() < positionals => found.push(word.to_string()),
-            _ => return None,
-        }
-        i += 1;
-    }
-    Some((found, out, filtered))
-}
-
-/// The command, when the words are ones this takes.
-pub fn parse(args: &[String]) -> Option<Command> {
-    let words = |from: usize| &args[from.min(args.len())..];
-    let one = |list: Vec<String>| list.into_iter().next();
-    match (args.first()?.as_str(), args.get(1).map(String::as_str)) {
-        ("ls" | "list", _) => {
-            let (found, _, _) = read_words(words(1), 1, false, Filter::None)?;
-            Some(Command::Ls(one(found)))
-        }
-        ("notebooks", Some("list" | "ls")) => {
-            let (_, listing, _) = read_words(words(2), 0, true, Filter::None)?;
-            Some(Command::NotebooksList(listing))
-        }
-        ("sections", Some("list" | "ls")) => {
-            let (found, listing, filtered) = read_words(words(2), 1, true, Filter::Notebook)?;
-            Some(Command::SectionsList(one(found).or(filtered), listing))
-        }
-        ("section-groups", Some("list" | "ls")) => {
-            let (found, listing, filtered) = read_words(words(2), 1, true, Filter::Notebook)?;
-            Some(Command::SectionGroupsList(one(found).or(filtered), listing))
-        }
-        ("pages", Some("list" | "ls")) => {
-            let (found, listing, filtered) = read_words(words(2), 1, true, Filter::Section)?;
-            Some(Command::PagesList(one(found).or(filtered), listing))
-        }
-        (kind @ ("notebooks" | "sections" | "pages"), Some("get")) => {
-            let (found, _, _) = read_words(words(2), 1, false, Filter::None)?;
-            let reference = one(found)?;
-            Some(match kind {
-                "notebooks" => Command::NotebooksGet(reference),
-                "sections" => Command::SectionsGet(reference),
-                _ => Command::PagesGet(reference),
-            })
-        }
-        ("auth", Some("whoami")) if args.len() == 2 => Some(Command::Whoami),
-        ("auth", Some("list" | "ls")) if args.len() == 2 => Some(Command::Accounts),
-        _ => None,
-    }
-}
-
-/// Whether yargs would print its help in English, as rs/src/help/ has it:
-/// no language asked for in the variables it reads.
-fn english() -> bool {
-    ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"].iter().all(|name| match std::env::var(name) {
-        Err(std::env::VarError::NotPresent) => true,
-        Err(std::env::VarError::NotUnicode(_)) => false,
-        Ok(value) => value.is_empty() || value == "C" || value == "POSIX" || value.starts_with("C.") || value.starts_with("en_") || value == "en" || value.starts_with("en."),
-    })
+/// Whether the command prints on stderr even when all goes well, or changes
+/// something: then it is started only where stderr can be written here.
+fn needs_errors(id: &str) -> bool {
+    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list")
 }
 
 /// Variables that change where fetch connects or whom it trusts: bun reads
@@ -228,87 +45,369 @@ fn network_plain() -> Result<(), HandBack> {
     Ok(())
 }
 
-/// Runs the command: what it prints, or `HandBack`.
-pub fn run(command: &Command, machine: &Machine) -> Result<Output, HandBack> {
+/// Variables in a .env file that would count: the client id, a proxy, the
+/// home directory, the language.
+fn dotenv_plain(machine: &Machine) -> Result<(), HandBack> {
+    crate::runtime::dotenv_without(&machine.package_root, &[b"ONENOTE", b"PROXY", b"SSL", b"CERT", b"HOME", b"PROFILE", b"LANG", b"LC_", b"YARGS", b"COLOR"])
+}
+
+/// The language and the look of an error, where both are known and yargs
+/// would wrap its help as it stands here.
+fn voice() -> Result<(&'static str, Errors), HandBack> {
+    if !console::wide() {
+        return Err(HandBack);
+    }
+    Ok((help::language()?, console::errors()?))
+}
+
+/// `--help` and `help`.
+pub fn show_help(id: &str, machine: &Machine) -> Result<(Console, i32), HandBack> {
+    dotenv_plain(machine)?;
+    if !console::wide() {
+        return Err(HandBack);
+    }
+    let mut console = Console::new(machine.terminal, None);
+    console.log(&help::help(help::language()?, id));
+    Ok((console, 0))
+}
+
+/// A command line yargs refuses.
+pub fn refuse(id: &str, wrong: &Wrong, machine: &Machine) -> Result<(Console, i32), HandBack> {
+    dotenv_plain(machine)?;
+    let (language, errors) = voice()?;
+    let mut console = Console::new(machine.terminal, Some(errors));
+    console.error(&help::help(language, id))?;
+    console.error(&help::wrong(language, wrong))?;
+    Ok((console, 1))
+}
+
+/// `--version`: yargs takes it from the package.json it finds above the
+/// `node_modules` it is installed in. In a checkout that is the program's
+/// own; where the package was installed it is the file of whoever installed
+/// it, which usually has no version (`unknown`).
+pub fn show_version(machine: &Machine) -> Result<(Console, i32), HandBack> {
+    // bun starts looking beside the real src/index.ts.
+    let source = std::fs::canonicalize(machine.package_root.join("src")).map_err(|_| HandBack)?;
+    let yargs = source.ancestors().filter(|dir| !dir.ends_with("node_modules")).map(|dir| dir.join("node_modules").join("yargs")).find(|dir| dir.join("package.json").is_file()).ok_or(HandBack)?;
+    let yargs = std::fs::canonicalize(yargs).map_err(|_| HandBack)?;
+    let above = yargs.ancestors().find(|dir| dir.ends_with("node_modules")).and_then(|dir| dir.parent()).ok_or(HandBack)?;
+    // Taken for a file, it would look one directory further up.
+    if above.extension().is_some() || above.parent().is_none() {
+        return Err(HandBack);
+    }
+    let file = above.ancestors().map(|dir| dir.join("package.json")).find(|file| std::fs::symlink_metadata(file).is_ok()).ok_or(HandBack)?;
+    let text = std::fs::read_to_string(file).map_err(|_| HandBack)?;
+    let version = match json::parse(&text).map_err(|_| HandBack)? {
+        Json::Obj(package) => match package.get("version") {
+            None | Some(Json::Null) => "unknown".to_string(),
+            Some(Json::Str(version)) if version.is_empty() => "unknown".to_string(),
+            Some(Json::Str(version)) => version.clone(),
+            Some(_) => return Err(HandBack),
+        },
+        _ => return Err(HandBack),
+    };
+    let mut console = Console::new(machine.terminal, None);
+    console.log(&version);
+    Ok((console, 0))
+}
+
+/// Runs a command: what it prints and its exit code, or `HandBack`.
+pub fn run(id: &'static str, values: &Values, machine: &Machine) -> Result<(Console, i32), HandBack> {
     network_plain()?;
-    // A .env file bun or src/auth.ts loads could set the client id, a
-    // proxy, the home directory or the language.
-    crate::runtime::dotenv_without(&machine.package_root, &[b"ONENOTE", b"PROXY", b"SSL", b"CERT", b"HOME", b"PROFILE", b"LANG", b"LC_"])?;
-    let stderr_terminal = std::io::IsTerminal::is_terminal(&std::io::stderr());
+    dotenv_plain(machine)?;
     // Where an error is printed by the binary; elsewhere it goes back.
-    let errors_here = !machine.terminal && !stderr_terminal && english();
-    let mut session = Session::new(&machine.package_root, errors_here)?;
-    let outcome = answer(command, &mut session, machine.terminal);
-    let output = match outcome {
-        Ok(stdout) => Output { stdout, stderr: String::new(), code: 0 },
+    let voice = voice();
+    if needs_errors(id) {
+        voice?;
+    }
+    let mut session = Session::new(&machine.package_root, voice.is_ok())?;
+    let mut console = Console::new(machine.terminal, voice.ok().map(|(_, errors)| errors));
+    let code = match answer(id, values, &mut session, &mut console) {
+        Ok(()) => 0,
         Err(Fail::HandBack) => return Err(HandBack),
         Err(Fail::Notice(text)) => {
-            if stderr_terminal {
-                return Err(HandBack);
-            }
-            Output { stdout: String::new(), stderr: text, code: 1 }
+            // One console.error, with its line break in the text.
+            console.error(text.strip_suffix('\n').unwrap_or(&text))?;
+            1
         }
         Err(fail) => {
-            let message = fail.message().ok_or(HandBack)?;
-            let help = help(command);
-            if !errors_here || help.is_empty() {
-                return Err(HandBack);
-            }
-            Output { stdout: String::new(), stderr: format!("{help}\nError: {message}\n"), code: 1 }
+            let (language, _) = voice?;
+            console.error(&help::help(language, id))?;
+            console.error(&format!("\nError: {}", fail.message().ok_or(HandBack)?))?;
+            1
         }
     };
     session.finish()?;
-    Ok(output)
+    Ok((console, code))
 }
 
-fn answer(command: &Command, session: &mut Session, terminal: bool) -> Result<String, Fail> {
-    let reference = |text: &Option<String>| text.as_deref().map(normalize_ref).map(str::to_string);
-    match command {
-        Command::Ls(path) => {
-            let path = reference(path);
-            let segments = path.as_deref().map(|path| path.split('/').filter(|s| !s.is_empty()).count()).unwrap_or(0);
+/// A value of an item in the answer to a change: `variable.key`, where
+/// `variable` is what the TypeScript calls it.
+fn answered<'a>(item: &'a Json, variable: &str, key: &str) -> Result<Option<&'a Json>, Fail> {
+    item.prop(key).map_err(|_| Fail::Error(format!("null is not an object (evaluating '{variable}.{key}')")))
+}
+
+fn name_body(name: &str) -> String {
+    json::object([("displayName", json::string(name))]).compact()
+}
+
+const JSON_BODY: &str = "application/json";
+
+/// `updatePage(ref, [command])`
+fn update_page(reference: &str, command: Json, session: &mut Session) -> Result<(), Fail> {
+    let page = session.page(reference)?;
+    session.change("PATCH", &format!("{}/onenote/pages/{}/content", page.api_base, page.id), Some((JSON_BODY, &Json::Arr(vec![command]).compact())))?;
+    Ok(())
+}
+
+fn rename_page(reference: &str, title: &str, session: &mut Session) -> Result<(), Fail> {
+    update_page(reference, json::object([("target", json::string("title")), ("action", json::string("replace")), ("content", json::string(title))]), session)
+}
+
+/// `renameNotebook(ref, name)`: the new name, as the answer has it.
+fn rename_notebook(reference: &str, name: &str, session: &mut Session) -> Result<Option<Json>, Fail> {
+    let notebook = session.notebook(reference)?;
+    let shown = read::text_or(notebook.name.as_ref(), "")?;
+    if let (Some(site_id), false) = (notebook.api_base.strip_prefix("/sites/"), shown.is_empty()) {
+        // The notebook's folder is renamed.
+        let item = session.graph.get(&format!("/sites/{site_id}/drive/root:/Notebooks/{}:", encode_uri_component(&shown)))?;
+        let id = match item.prop("id").map_err(|_| HandBack)? {
+            Some(Json::Str(id)) if !id.is_empty() => id.clone(),
+            Some(id) if id.truthy() => return Err(Fail::HandBack),
+            _ => return Err(Fail::Error(format!("Could not find DriveItem for notebook '{shown}'."))),
+        };
+        session.change("PATCH", &format!("/sites/{site_id}/drive/items/{id}"), Some((JSON_BODY, &json::object([("name", json::string(name))]).compact())))?;
+        return Ok(Some(json::string(name)));
+    }
+    let answer = session.change("PATCH", &format!("{}/onenote/notebooks/{}", notebook.api_base, notebook.id), Some((JSON_BODY, &name_body(name))))?.json()?;
+    Ok(answered(&answer, "nb", "displayName")?.cloned())
+}
+
+/// `renameSection(ref, name)`; `variable`: see `answered`.
+fn rename_section(reference: &str, name: &str, variable: &str, session: &mut Session) -> Result<Option<Json>, Fail> {
+    let section = session.section(reference)?;
+    let answer = session.change("PATCH", &format!("{}/onenote/sections/{}", section.api_base, section.id), Some((JSON_BODY, &name_body(name))))?.json()?;
+    Ok(answered(&answer, variable, "displayName")?.cloned())
+}
+
+/// `confirmPageSha(ref, sha, verb)`: whether the page is the one the user
+/// has seen. Without a sha it is shown, and nothing is changed.
+fn confirm(reference: &str, sha: Option<&str>, verb: &str, session: &mut Session, console: &mut Console) -> Result<bool, Fail> {
+    let page = read::read(reference, false, session)?;
+    let html = match page.html.as_deref() {
+        Some(html) if page.page && !html.is_empty() => html,
+        _ => return Err(Fail::Error(format!("'{reference}' is not a page \u{2014} {verb} only operates on pages."))),
+    };
+    let now = sha4(html);
+    let Some(sha) = sha.filter(|sha| !sha.is_empty()) else {
+        console.heading(&page.title, page.breadcrumb.as_deref());
+        console.log(&page.content);
+        console.error("")?;
+        console.error(&console.yellow(&format!("Dry run. To {verb}, re-run with --sha={now}")))?;
+        return Ok(false);
+    };
+    if sha != now {
+        return Err(Fail::Error(format!("sha mismatch: expected '{now}', got '{sha}'. Re-read the page \u{2014} content may have changed.")));
+    }
+    Ok(true)
+}
+
+/// `renderHtmlContent(content, md)`
+fn html_content(content: &str, md: bool) -> String {
+    if md {
+        markdown_to_html(content)
+    } else {
+        content.to_string()
+    }
+}
+
+fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Console) -> Result<(), Fail> {
+    let text = |name: &str| values.text(name).unwrap_or("");
+    let reference = normalize_ref(text("ref"));
+    // `argv.ref ?? argv.notebook`, normalized.
+    let within = |other: &str| values.text("ref").or(values.text(other)).map(normalize_ref);
+    let listing = Listing { json: values.flag("json"), limit: values.number("limit") };
+    let terminal = console.terminal;
+    match id {
+        "ls" => {
+            let path = values.text("path").map(normalize_ref);
+            let segments = path.map_or(0, |path| path.split('/').filter(|s| !s.is_empty()).count());
             let (items, kind) = match segments {
                 0 => (session.notebooks()?, "notebook"),
-                1 => (session.sections(path.as_deref())?, "section"),
-                2 => (session.pages(path.as_deref())?, "page"),
+                1 => (session.sections(path)?, "section"),
+                2 => (session.pages(path)?, "page"),
                 _ => {
                     let path = path.unwrap_or_default();
                     return Err(Fail::Error(format!("Path '{path}' points to a page, not a listable container. Use 'onenote read {path}' to view it.")));
                 }
             };
-            Ok(print_list(&items.unwrap_or_default(), Some(kind), terminal)?)
+            console.out(print_list(&items.unwrap_or_default(), Some(kind), terminal)?);
         }
-        Command::NotebooksList(listing) => output_list(session.notebooks()?, listing, Some("notebook"), terminal),
-        Command::SectionsList(notebook, listing) => output_list(session.sections(reference(notebook).as_deref())?, listing, Some("section"), terminal),
-        Command::SectionGroupsList(notebook, listing) => output_list(session.section_groups(reference(notebook).as_deref())?, listing, None, terminal),
-        Command::PagesList(section, listing) => output_list(session.pages(reference(section).as_deref())?, listing, Some("page"), terminal),
-        Command::NotebooksGet(notebook) => Ok(format!("{}\n", session.get_notebook(normalize_ref(notebook))?.pretty())),
-        Command::SectionsGet(section) => Ok(format!("{}\n", session.get_section(normalize_ref(section))?.pretty())),
-        Command::PagesGet(page) => Ok(format!("{}\n", session.get_page(normalize_ref(page))?.pretty())),
-        Command::Whoami | Command::Accounts => {
+        "notebooks list" => console.out(output_list(session.notebooks()?, &listing, Some("notebook"), terminal)?),
+        "sections list" => console.out(output_list(session.sections(within("notebook"))?, &listing, Some("section"), terminal)?),
+        "section-groups list" => console.out(output_list(session.section_groups(within("notebook"))?, &listing, None, terminal)?),
+        "pages list" => console.out(output_list(session.pages(within("section"))?, &listing, Some("page"), terminal)?),
+        "notebooks get" => console.log(&session.get_notebook(reference)?.pretty()),
+        "sections get" => console.log(&session.get_section(reference)?.pretty()),
+        "pages get" => console.log(&session.get_page(reference)?.pretty()),
+        "pages content" => {
+            console.error(&console.dim("[deprecated] Use 'onenote read <ref> --html' instead."))?;
+            let page = session.page(reference)?;
+            console.log(&session.graph.text(&format!("{}/onenote/pages/{}/content", page.api_base, page.id))?);
+        }
+        "read" => {
+            let raw = values.flag("html");
+            let found = read::read(normalize_ref(text("url")), !raw, session)?;
+            let html = found.html.as_deref().filter(|html| !html.is_empty());
+            match html {
+                Some(html) if raw => console.log(html),
+                _ => {
+                    console.heading(&found.title, found.breadcrumb.as_deref());
+                    console.log(&found.content);
+                }
+            }
+            if let (true, Some(html)) = (found.page, html) {
+                console.error(&console.dim(&format!("sha: {}", sha4(html))))?;
+            }
+        }
+        "export" => export::run(reference, text("output"), values.text("assets-dir"), values.text("format"), session, console)?,
+        "notebooks create" => {
+            let answer = session.change("POST", "/me/onenote/notebooks", Some((JSON_BODY, &name_body(text("name")))))?.json()?;
+            console.log_value("Created notebook:", answered(&answer, "nb", "displayName")?);
+            console.log_value("ID:", answered(&answer, "nb", "id")?);
+        }
+        "sections create" => {
+            let notebook = session.notebook(normalize_ref(text("notebook")))?;
+            let path = format!("{}/onenote/notebooks/{}/sections", notebook.api_base, notebook.id);
+            let answer = session.change("POST", &path, Some((JSON_BODY, &name_body(text("name")))))?.json()?;
+            console.log_value("Created section:", answered(&answer, "section", "displayName")?);
+            console.log_value("ID:", answered(&answer, "section", "id")?);
+        }
+        "pages create" => {
+            let body = text("body");
+            let body = if json::js_trim(body).is_empty() { "<p></p>".to_string() } else { html_content(body, values.flag("md")) };
+            let section = session.section(normalize_ref(text("section")))?;
+            let page = format!("\n<!DOCTYPE html>\n<html>\n  <head>\n    <title>{}</title>\n  </head>\n  <body>\n    {body}\n  </body>\n</html>", text("title"));
+            let answer = session.change("POST", &format!("{}/onenote/sections/{}/pages", section.api_base, section.id), Some(("text/html", &page)))?.json()?;
+            console.log_value("Created page:", answered(&answer, "page", "title")?);
+            console.log_value("ID:", answered(&answer, "page", "id")?);
+        }
+        "notebooks rename" => console.log_value("Notebook renamed to:", rename_notebook(reference, text("name"), session)?.as_ref()),
+        "sections rename" => console.log_value("Section renamed to:", rename_section(reference, text("name"), "section", session)?.as_ref()),
+        "pages rename" => {
+            rename_page(reference, text("title"), session)?;
+            console.log(&format!("Page renamed to: {}", text("title")));
+        }
+        "rename" => {
+            let segments = reference.split('/').filter(|s| !s.is_empty()).count();
+            let graph_id = {
+                let b = reference.as_bytes();
+                b.len() >= 12 && b[0].is_ascii_digit() && b[1] == b'-' && b[2..].iter().all(|b| b.is_ascii_hexdigit() || *b == b'-')
+            };
+            let name = text("name");
+            if reference.contains("://") || graph_id {
+                return Err(Fail::Error("rename with a raw ID/URL is ambiguous. Use 'notebooks rename', 'sections rename', or 'pages rename' instead.".into()));
+            }
+            match segments {
+                1 => console.log_value("Notebook renamed to:", rename_notebook(reference, name, session)?.as_ref()),
+                2 => console.log_value("Section renamed to:", rename_section(reference, name, "sec", session)?.as_ref()),
+                _ => {
+                    rename_page(reference, name, session)?;
+                    console.log(&format!("Page renamed to: {name}"));
+                }
+            }
+        }
+        "pages append" => {
+            let content = html_content(text("content"), values.flag("md"));
+            update_page(reference, json::object([("target", json::string("body")), ("action", json::string("append")), ("content", json::string(&content))]), session)?;
+            console.log("Appended to page.");
+        }
+        "pages update" => {
+            if text("action") == "replace" && !confirm(reference, values.text("sha"), "replace", session, console)? {
+                return Ok(());
+            }
+            let content = html_content(text("content"), values.flag("md"));
+            let mut command = json::Object::new();
+            command.set("target", json::string(text("target")));
+            command.set("action", json::string(text("action")));
+            command.set("content", json::string(&content));
+            if !text("position").is_empty() {
+                command.set("position", json::string(text("position")));
+            }
+            update_page(reference, Json::Obj(command), session)?;
+            console.log(&console.green("Page updated."));
+        }
+        "rm" | "pages delete" => {
+            if !confirm(reference, values.text("sha"), "delete", session, console)? {
+                return Ok(());
+            }
+            let page = session.page(reference)?;
+            session.change("DELETE", &format!("{}/onenote/pages/{}", page.api_base, page.id), None)?;
+            console.log(&console.green("Page deleted."));
+        }
+        "cp" => copy(normalize_ref(text("src")), normalize_ref(text("dst")), session, console)?,
+        "auth whoami" | "auth list" => {
             let client = match auth::config()? {
                 auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
                 auth::Config::Client(client) => client,
             };
             let cache = auth::Cache::read(&client)?;
             let accounts = cache.accounts();
-            let mut out = String::new();
             if accounts.is_empty() {
-                out.push_str(if *command == Command::Whoami {
-                    "Not logged in. Run `onenote auth login` to authenticate.\n"
-                } else {
-                    "No accounts logged in. Run `onenote auth login` to authenticate.\n"
-                });
+                console.log(if id == "auth whoami" { "Not logged in. Run `onenote auth login` to authenticate." } else { "No accounts logged in. Run `onenote auth login` to authenticate." });
             }
             for account in accounts {
-                out.push_str(&format!("{}  ({})\n", account.username, account.name.as_deref().unwrap_or("")));
-                if *command == Command::Whoami {
-                    out.push_str(&format!("  tenant: {}  env: {}\n", account.tenant_id, account.environment));
+                console.log(&format!("{}  ({})", account.username, account.name.as_deref().unwrap_or("")));
+                if id == "auth whoami" {
+                    console.log(&format!("  tenant: {}  env: {}", account.tenant_id, account.environment));
                 }
             }
-            Ok(out)
+        }
+        // `open`, `sync` and the others.
+        _ => return Err(Fail::HandBack),
+    }
+    Ok(())
+}
+
+/// How long the TypeScript waits for a copy, and between two questions.
+const COPY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+const COPY_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// `onenote cp`: Graph copies in the background, and is asked how it goes.
+/// What it says is printed as it comes.
+fn copy(src: &str, dst: &str, session: &mut Session, console: &mut Console) -> Result<(), Fail> {
+    let from = session.section(src)?;
+    let to = session.notebook(dst)?;
+    if from.api_base != to.api_base {
+        return Err(Fail::Error(format!("Cross-site section copy is not supported by Graph (source={}, dest={}).", from.api_base, to.api_base)));
+    }
+    let body = json::object([("id", json::string(&to.id))]).compact();
+    let operation = session.change("POST", &format!("{}/onenote/sections/{}/copyToNotebook", from.api_base, from.id), Some((JSON_BODY, &body)))?.operation;
+    console.live();
+    console.log(&console.dim(&format!("Operation: {operation}")));
+    let started = std::time::Instant::now();
+    while started.elapsed() < COPY_TIMEOUT {
+        let data = session.graph.poll(&operation)?;
+        let shown = |value: Option<&Json>| value.map_or("undefined".to_string(), Json::to_text);
+        let status = answered(&data, "data", "status")?;
+        console.log(&console.dim(&format!("  status: {}", shown(status))));
+        match status.and_then(Json::as_str) {
+            Some("failed") => {
+                let error = data.prop("error").ok().flatten();
+                return Err(Fail::Error(format!("Copy failed: {}", error.map_or("undefined".to_string(), Json::compact))));
+            }
+            Some("completed") => {
+                console.log(&console.green("Copy completed."));
+                if let Some(place) = data.prop("resourceLocation").ok().flatten().filter(|place| place.truthy()) {
+                    console.log(&format!("New section: {}", place.to_text()));
+                }
+                console.log(&console.dim("Source section was NOT deleted. Verify the copy, then 'onenote rm' the source manually if desired."));
+                return Ok(());
+            }
+            _ => std::thread::sleep(COPY_POLL),
         }
     }
+    Err(Fail::Error(format!("Operation did not complete within 300000ms: {operation}")))
 }
 
 /// `outputList(items ?? [], argv, type)`
@@ -415,69 +514,6 @@ fn location_hint(url: &str) -> Result<Option<String>, HandBack> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn words(list: &[&str]) -> Vec<String> {
-        list.iter().map(|word| word.to_string()).collect()
-    }
-
-    #[test]
-    fn numbers_as_yargs_parser_sees_them() {
-        for yes in ["1", "0", "12", "1.5", "1.", ".5", "-1", "1e3", "1e+3", "0x10", "0XfF", "0.5", "123456789012345678901"] {
-            assert!(numeric(yes), "{yes}");
-        }
-        for no in ["1E3", "007", "01", "0-abc", "1-abc", "e3", "1e", "1e+", ".", "-", "1.2.3", "0x", "0xg", "x1", "", "1 ", "Infinity", "NaN"] {
-            assert!(!numeric(no), "{no}");
-        }
-    }
-
-    #[test]
-    fn command_lines_are_taken_only_in_their_plain_spellings() {
-        let taken = |list: &[&str]| parse(&words(list));
-        assert_eq!(taken(&["ls"]), Some(Command::Ls(None)));
-        assert_eq!(taken(&["list", "Work/Meetings"]), Some(Command::Ls(Some("Work/Meetings".into()))));
-        assert_eq!(taken(&["notebooks", "ls", "--json", "--limit", "2"]), Some(Command::NotebooksList(Listing { json: true, limit: Some(2) })));
-        assert_eq!(taken(&["notebooks", "list", "--limit=0"]), Some(Command::NotebooksList(Listing { json: false, limit: Some(0) })));
-        assert_eq!(taken(&["sections", "list", "-n", "Work"]), Some(Command::SectionsList(Some("Work".into()), Listing::default())));
-        assert_eq!(taken(&["sections", "list", "A", "--notebook=B"]), Some(Command::SectionsList(Some("A".into()), Listing::default())));
-        assert_eq!(taken(&["pages", "ls", "--section-id", "0-abcdef0123456789"]), Some(Command::PagesList(Some("0-abcdef0123456789".into()), Listing::default())));
-        assert_eq!(taken(&["pages", "get", "Work/Meetings/Retro"]), Some(Command::PagesGet("Work/Meetings/Retro".into())));
-        assert_eq!(taken(&["auth", "whoami"]), Some(Command::Whoami));
-        assert_eq!(taken(&["auth", "ls"]), Some(Command::Accounts));
-        for yargs in [
-            &["ls", "a", "b"][..],
-            &["ls", "--json"],
-            &["ls", ""],
-            &["ls", "help"],
-            &["ls", "1e3"],
-            &["ls", "--"],
-            &["ls", "-h"],
-            &["notebooks"],
-            &["notebooks", "get"],
-            &["notebooks", "get", "a", "b"],
-            &["notebooks", "list", "x"],
-            &["notebooks", "list", "--json", "--json"],
-            &["notebooks", "list", "--json", "true"],
-            &["notebooks", "list", "--json=false"],
-            &["notebooks", "list", "--no-json"],
-            &["notebooks", "list", "--limit"],
-            &["notebooks", "list", "--limit", "-1"],
-            &["notebooks", "list", "--limit", "2.5"],
-            &["notebooks", "list", "--limit", "02"],
-            &["notebooks", "list", "--limit", "1", "--limit", "2"],
-            &["sections", "list", "-n"],
-            &["sections", "list", "-n", "A", "--notebook", "B"],
-            &["sections", "list", "-n=A"],
-            &["sections", "list", "--notebookId", "A"],
-            &["sections", "list", "--section", "A"],
-            &["pages", "list", "-n", "A"],
-            &["pages", "get", "-s", "A"],
-            &["auth", "whoami", "--json"],
-            &["auth", "list", "x"],
-            &["auth"],
-        ] {
-            assert_eq!(taken(yargs), None, "{yargs:?}");
-        }
-    }
 
     #[test]
     fn location_hints_as_to_list_item_makes_them() {

@@ -1,0 +1,12 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 500,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "<html>\nno</html>"
+    }
+  ]
+}

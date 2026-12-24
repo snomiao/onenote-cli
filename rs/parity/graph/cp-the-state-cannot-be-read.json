@@ -1,0 +1,30 @@
+{
+  "extends": "reads",
+  "POST /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/sections/1-00000201-0000-4000-8000-000000000201/copyToNotebook": [
+    {
+      "status": 202,
+      "headers": {
+        "operation-location": "https://graph.microsoft.com/v1.0/me/onenote/operations/copy-1"
+      }
+    }
+  ],
+  "GET /v1.0/me/onenote/operations/copy-1": [
+    {
+      "json": {}
+    },
+    {
+      "status": 500,
+      "json": {
+        "error": {
+          "code": "x",
+          "message": "Oops",
+          "innerError": {
+            "date": "2026-03-08T09:05:07",
+            "request-id": "00000999-0000-4000-8000-000000000999",
+            "client-request-id": "00000998-0000-4000-8000-000000000998"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "reads",
+  "PATCH /v1.0/me/onenote/notebooks/1-00000104-0000-4000-8000-000000000104": [
+    {
+      "json": {
+        "displayName": "Pad"
+      }
+    }
+  ]
+}

@@ -1,18 +1,24 @@
 //! Microsoft Graph, asked as src/graph.ts asks it (`graphFetch`).
 //!
-//! Every request is a GET to the Graph address with the signed-in account's
+//! Every request goes to the Graph address with the signed-in account's
 //! token, as in the TypeScript. A 429 is asked again after the same waits
 //! (up to five times); any other status that is not 2xx becomes the same
-//! error, `Graph API <status>: <message>`. What is not reproduced is
-//! `HandBack`: a connection that fails, a redirect (fetch follows it), an
-//! answer that is not JSON where JSON is read, the two "5000 items" error
-//! codes (the TypeScript then asks OneDrive instead), proxies.
+//! error, `Graph API <status>: <message>`.
 //!
-//! The JavaScript the binary hands back to asks Graph again from the start,
-//! so a command handed back after its first requests makes those requests
-//! twice. All of them read; none changes anything.
+//! For a request that only reads (`get`, `text`, `download`), what is not
+//! reproduced is `HandBack`: a connection that fails, a redirect (fetch
+//! follows it), an answer that is not JSON where JSON is read, the two "5000
+//! items" error codes (the TypeScript then asks OneDrive instead), proxies.
+//! The JavaScript then asks Graph again from the start, so those requests are
+//! made twice; none of them changes anything.
+//!
+//! A request that changes something (`change`) is made once. Nothing is
+//! handed back after it has been sent, whatever the answer or without one:
+//! the JavaScript would make the change again.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 
 use crate::auth;
 use crate::json::{self, Json};
@@ -107,83 +113,202 @@ fn retry_delay(attempt: u32, retry_after: Option<&str>) -> Option<u64> {
     }
 }
 
-/// One answer: the status, the Retry-After headers joined as fetch joins
-/// them, and the body if it is text the way `res.text()` would read it.
+/// One answer, with the headers anything here reads. The body is `Err` when
+/// the connection was lost on the way.
 struct Answer {
     status: u16,
+    /// Several of one name are joined as fetch joins them.
     retry_after: Option<String>,
-    body: Option<String>,
+    content_type: Option<String>,
+    operation: Option<String>,
+    body: Result<Vec<u8>, Lost>,
+}
+
+/// No answer, or half of one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Lost {
+    /// Nothing listens there: the request was never sent.
+    Refused,
+    /// The connection was closed before the answer was complete.
+    Closed,
+    TimedOut,
+    Other,
+}
+
+impl Lost {
+    /// The message of the error bun's fetch throws (compared with 1.4.5 and
+    /// 1.5.0, for a refused and a closed connection).
+    fn message(self) -> &'static str {
+        match self {
+            Lost::Refused => "ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+            Lost::Closed => "ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()",
+            Lost::TimedOut => "The operation timed out.",
+            Lost::Other => "No answer from Microsoft Graph: the connection failed.",
+        }
+    }
+}
+
+/// The body as `res.text()` gives it, if that is plain: UTF-8 without a byte
+/// order mark.
+fn plain_text(body: Vec<u8>) -> Option<String> {
+    String::from_utf8(body).ok().filter(|text| !text.starts_with('\u{feff}'))
+}
+
+/// `res.text()` of any body: the byte order mark goes, and what is not UTF-8
+/// becomes U+FFFD.
+fn any_text(body: &[u8]) -> String {
+    String::from_utf8_lossy(body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(body)).into_owned()
+}
+
+/// A downloaded media file.
+pub struct Media {
+    pub bytes: Vec<u8>,
+    pub content_type: String,
+}
+
+/// What came of downloading a media file.
+pub enum Download {
+    Got(Media),
+    /// `fetchAuthed` throws for this status: the message.
+    Refused(String),
+    /// No answer; the message would be the runtime's.
+    Lost,
+}
+
+/// Set just before the first request that changes something at Microsoft is
+/// sent. From then on the JavaScript must not be started any more: it would
+/// make the change a second time.
+static CHANGED: AtomicBool = AtomicBool::new(false);
+
+/// Whether a request that changes something has been sent.
+pub fn changed() -> bool {
+    CHANGED.load(Ordering::SeqCst)
+}
+
+/// The answer to a request that changed something.
+pub struct Done {
+    status: u16,
+    body: Result<Vec<u8>, Lost>,
+    /// `res.headers.get("Operation-Location") ?? ""`
+    pub operation: String,
+}
+
+impl Done {
+    /// `res.json()`. It never hands back; what bun would say about a body
+    /// that is not JSON is repeated for the usual ones (nothing at all, a web
+    /// page, a word).
+    pub fn json(&self) -> Res<Json> {
+        let body = self.body.as_ref().map_err(|lost| Fail::Error(lost.message().into()))?;
+        if body.is_empty() {
+            // bun: an error for 204, null for any other status.
+            return if self.status == 204 { Err(Fail::Error("Unexpected end of JSON input".into())) } else { Ok(Json::Null) };
+        }
+        let text = any_text(body);
+        json::parse_any(&text).map_err(|_| Fail::Error(format!("JSON Parse error: {}", not_json(&text))))
+    }
+}
+
+/// The rest of JavaScriptCore's message for text that is not JSON.
+fn not_json(text: &str) -> String {
+    let text = text.trim_start_matches([' ', '\t', '\n', '\r']);
+    match text.chars().next() {
+        None => "Unexpected EOF".into(),
+        Some(c @ ('<' | '&' | '\\')) => format!("Unrecognized token '{c}'"),
+        Some(c) if c.is_ascii_alphabetic() => {
+            let word: String = text.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$').collect();
+            format!("Unexpected identifier \"{word}\"")
+        }
+        Some(_) => "Unable to parse JSON string".into(),
+    }
 }
 
 pub struct Graph {
     base: String,
-    token: Option<String>,
+    token: OnceLock<String>,
     /// `siteIdCache`: the site ids looked up so far.
     sites: HashMap<String, String>,
     /// Whether a failure would be printed here. When it would go back to
-    /// the JavaScript (on a terminal, in another language), a 429 is handed
-    /// back at once, so that its waits are not sat through twice.
+    /// the JavaScript (on a narrow terminal, say), a 429 is handed back at
+    /// once, so that its waits are not sat through twice.
     patient: bool,
     #[cfg(feature = "net")]
     agent: ureq::Agent,
+}
+
+/// What to ask for, and how.
+struct Request<'a> {
+    method: &'a str,
+    url: &'a str,
+    content_type: Option<&'a str>,
+    body: Option<&'a str>,
 }
 
 impl Graph {
     pub fn new(patient: bool) -> Result<Graph, HandBack> {
         Ok(Graph {
             base: base()?,
-            token: None,
+            token: OnceLock::new(),
             sites: HashMap::new(),
             patient,
             #[cfg(feature = "net")]
-            agent: agent(),
+            agent: agent(true),
         })
     }
 
     /// `getAccessToken()`, which every request starts with.
-    fn token(&mut self) -> Res<String> {
-        if let Some(token) = &self.token {
-            return Ok(token.clone());
+    fn token(&self) -> Res<&str> {
+        if let Some(token) = self.token.get() {
+            return Ok(token);
         }
         let token = match auth::config()? {
             auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
             auth::Config::Client(client) => auth::Cache::read(&client)?.access_token()?,
         };
-        self.token = Some(token.clone());
-        Ok(token)
+        Ok(self.token.get_or_init(|| token))
+    }
+
+    /// What `graphFetch(path)` asks: a path below the Graph address, or a
+    /// whole address that Graph itself gave (`graphAddress` in
+    /// src/graph-base.ts). The token goes with every request, so an address
+    /// that is not Graph's is `None`, as is one jsurl.rs does not read.
+    fn address(&self, path: &str) -> Option<String> {
+        let whole = if path.starts_with("http") {
+            let below = path.strip_prefix(GRAPH).filter(|rest| rest.starts_with('/'))?;
+            format!("{}{below}", self.base)
+        } else if path.is_empty() || path.starts_with('/') {
+            format!("{}{path}", self.base)
+        } else {
+            return None;
+        };
+        // fetch sends what the URL parser makes of the text.
+        let jsurl::Parsed::Url(url) = jsurl::parse(&whole) else { return None };
+        let href = url.href();
+        (href == self.base || href.starts_with(&format!("{}/", self.base))).then_some(href)
     }
 
     /// `(await graphFetch(path)).json()`
-    pub fn get(&mut self, path: &str) -> Res<Json> {
-        // Every path asked for here is one this crate puts together, from
-        // the base on (the TypeScript would also take a whole URL, which no
-        // ported command passes). The token goes to Graph, or to the
-        // stand-in, and nowhere else: anything that would leave the base
-        // goes back before it is sent.
-        if !path.starts_with('/') {
-            return Err(Fail::HandBack);
-        }
+    pub fn get(&self, path: &str) -> Res<Json> {
+        json::parse(&self.text(path)?).map_err(|_| Fail::HandBack)
+    }
+
+    /// `(await graphFetch(path)).text()`
+    pub fn text(&self, path: &str) -> Res<String> {
         let token = self.token()?;
-        // fetch sends what the URL parser makes of the text.
-        let jsurl::Parsed::Url(url) = jsurl::parse(&format!("{}{path}", self.base)) else { return Err(Fail::HandBack) };
-        let href = url.href();
-        if !href.starts_with(&format!("{}/", self.base)) {
-            return Err(Fail::HandBack);
-        }
-        let mut answer = self.send(&href, &token)?;
+        let url = self.address(path).ok_or(HandBack)?;
+        let request = Request { method: "GET", url: &url, content_type: Some("application/json"), body: None };
+        let mut answer = self.send(&request, token).map_err(|_| HandBack)?;
         let mut attempt = 0;
         while attempt < 5 && answer.status == 429 {
             if !self.patient {
                 return Err(Fail::HandBack);
             }
-            let delay = retry_delay(attempt, answer.retry_after.as_deref()).ok_or(HandBack)?;
-            std::thread::sleep(std::time::Duration::from_millis(delay));
-            answer = self.send(&href, &token)?;
+            wait(retry_delay(attempt, answer.retry_after.as_deref()).ok_or(HandBack)?);
+            answer = self.send(&request, token).map_err(|_| HandBack)?;
             attempt += 1;
         }
-        let body = answer.body.ok_or(HandBack)?;
+        let body = plain_text(answer.body.map_err(|_| HandBack)?).ok_or(HandBack)?;
         match answer.status {
-            200..=299 => json::parse(&body).map_err(|_| Fail::HandBack),
+            200..=299 => Ok(body),
             // fetch follows redirects; 1xx never gets here.
             100..=199 | 300..=399 => Err(Fail::HandBack),
             status => {
@@ -193,6 +318,88 @@ impl Graph {
                 }
                 Err(Fail::Status { status, message })
             }
+        }
+    }
+
+    /// `graphFetch(path, { method, body })`: a request that changes
+    /// something at Microsoft.
+    ///
+    /// `HandBack` only ever comes from before it is sent. Once it is, every
+    /// outcome is one this binary reports, and `changed()` says so to
+    /// everything that comes later. It is sent on a connection of its own, so
+    /// that it cannot meet one the server has just closed, and it is sent
+    /// again only for a 429, which says that nothing was done.
+    pub fn change(&self, method: &str, path: &str, body: Option<(&str, &str)>) -> Res<Done> {
+        let token = self.token()?;
+        let url = self.address(path).ok_or(HandBack)?;
+        let request = Request { method, url: &url, content_type: Some(body.map_or("application/json", |(kind, _)| kind)), body: body.map(|(_, text)| text) };
+        if cfg!(not(feature = "net")) {
+            return Err(Fail::HandBack);
+        }
+        crate::js_fallback::commit();
+        CHANGED.store(true, Ordering::SeqCst);
+        self.settle(&request, token)
+    }
+
+    /// `(await graphFetch(url)).json()` after a change was made: the state
+    /// of a copy. It never hands back.
+    pub fn poll(&self, url: &str) -> Res<Json> {
+        let token = self.token().map_err(|_| Fail::Error("The access token is gone.".into()))?;
+        // Any address on Graph's own host, in whichever version of it.
+        let own = url.starts_with("https://graph.microsoft.com/") && self.base == GRAPH;
+        let Some(address) = (if own { Some(url.to_string()) } else { self.address(url) }) else {
+            return Err(Fail::Error(format!("The copy was started, but its state is not at an address of Microsoft Graph: {url}")));
+        };
+        self.settle(&Request { method: "GET", url: &address, content_type: Some("application/json"), body: None }, token)?.json()
+    }
+
+    /// Sends a request and reads its answer without ever handing back.
+    fn settle(&self, request: &Request, token: &str) -> Res<Done> {
+        let send = || self.send(request, token).map_err(|lost| Fail::Error(lost.message().into()));
+        let mut answer = send()?;
+        let mut attempt = 0;
+        while attempt < 5 && answer.status == 429 {
+            // A wait the timer does not take ends at once.
+            wait(retry_delay(attempt, answer.retry_after.as_deref()).unwrap_or(1));
+            answer = send()?;
+            attempt += 1;
+        }
+        let status = answer.status;
+        match status {
+            200..=299 => Ok(Done { status, body: answer.body, operation: answer.operation.unwrap_or_default() }),
+            // Graph does not redirect these; fetch would follow.
+            100..=199 | 300..=399 => Err(Fail::Error(format!("Graph API {status}: an unexpected redirect"))),
+            _ => {
+                let body = answer.body.map_err(|lost| Fail::Error(lost.message().into()))?;
+                Err(Fail::Status { status, message: any_error_text(&any_text(&body)) })
+            }
+        }
+    }
+
+    /// `fetchAuthed(resourceUrl)` and its body, for the address
+    /// `normalizeOneNoteResourceUrl` made (one on graph.microsoft.com).
+    pub fn download(&self, url: &str) -> Res<Download> {
+        let token = self.token()?;
+        let url = if self.base == GRAPH { url.to_string() } else { self.address(url).ok_or(HandBack)? };
+        let request = Request { method: "GET", url: &url, content_type: None, body: None };
+        let mut attempt = 0;
+        let answer = loop {
+            let Ok(answer) = self.send(&request, token) else { return Ok(Download::Lost) };
+            if attempt == 6 || !matches!(answer.status, 429 | 503 | 504) {
+                break answer;
+            }
+            if !self.patient {
+                return Err(Fail::HandBack);
+            }
+            wait(retry_delay(attempt, answer.retry_after.as_deref()).ok_or(HandBack)?);
+            attempt += 1;
+        };
+        let Ok(bytes) = answer.body else { return Ok(Download::Lost) };
+        match answer.status {
+            200..=299 => Ok(Download::Got(Media { bytes, content_type: answer.content_type.unwrap_or_default() })),
+            // fetch follows a redirect.
+            100..=199 | 300..=399 => Err(Fail::HandBack),
+            status => Ok(Download::Refused(format!("Graph API {status}: {}", any_text(&bytes)))),
         }
     }
 
@@ -212,37 +419,62 @@ impl Graph {
     }
 
     #[cfg(feature = "net")]
-    fn send(&self, url: &str, token: &str) -> Res<Answer> {
-        let mut response = self
-            .agent
-            .get(url)
-            .header("Authorization", &format!("Bearer {token}"))
-            .header("Content-Type", "application/json")
-            .call()
-            .map_err(|_| HandBack)?;
+    fn send(&self, request: &Request, token: &str) -> Result<Answer, Lost> {
+        let mut built = ureq::http::Request::builder().method(request.method).uri(request.url).header("Authorization", format!("Bearer {token}"));
+        if let Some(kind) = request.content_type {
+            built = built.header("Content-Type", kind);
+        }
+        let sent = match request.body {
+            Some(body) => built.body(body).map_err(|_| Lost::Other).and_then(|request| agent(false).run(request).map_err(lost)),
+            None if request.method == "GET" => built.body(()).map_err(|_| Lost::Other).and_then(|request| self.agent.run(request).map_err(lost)),
+            None => built.body(()).map_err(|_| Lost::Other).and_then(|request| agent(false).run(request).map_err(lost)),
+        };
+        let mut response = sent?;
+        let header = |name: &str| {
+            let values: Vec<String> = response.headers().get_all(name).iter().map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned()).collect();
+            (!values.is_empty()).then(|| values.join(", "))
+        };
+        let (retry_after, content_type, operation) = (header("retry-after"), header("content-type"), header("operation-location"));
         let status = response.status().as_u16();
-        let values: Vec<String> = response
-            .headers()
-            .get_all("retry-after")
-            .iter()
-            .map(|value| value.to_str().map(str::to_string))
-            .collect::<Result<_, _>>()
-            .map_err(|_| HandBack)?;
-        let retry_after = (!values.is_empty()).then(|| values.join(", "));
-        let body = response
-            .body_mut()
-            .with_config()
-            .limit(MAX_BODY)
-            .read_to_vec()
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .filter(|text| !text.starts_with('\u{feff}'));
-        Ok(Answer { status, retry_after, body })
+        let body = response.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(lost);
+        Ok(Answer { status, retry_after, content_type, operation, body })
     }
 
     #[cfg(not(feature = "net"))]
-    fn send(&self, _url: &str, _token: &str) -> Res<Answer> {
-        Err(Fail::HandBack)
+    fn send(&self, _request: &Request, _token: &str) -> Result<Answer, Lost> {
+        Err(Lost::Other)
+    }
+}
+
+#[cfg(feature = "net")]
+fn lost(error: ureq::Error) -> Lost {
+    use std::io::ErrorKind;
+    match error {
+        ureq::Error::Io(error) => match error.kind() {
+            ErrorKind::ConnectionRefused => Lost::Refused,
+            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof => Lost::Closed,
+            _ => Lost::Other,
+        },
+        ureq::Error::Timeout(_) => Lost::TimedOut,
+        _ => Lost::Other,
+    }
+}
+
+fn wait(ms: u64) {
+    std::thread::sleep(std::time::Duration::from_millis(ms));
+}
+
+/// The message `graphFetch` takes from an error answer, whatever the answer
+/// is: for one that can no longer be handed back.
+fn any_error_text(body: &str) -> String {
+    let Ok(parsed) = json::parse_any(body) else { return body.to_string() };
+    let error = match &parsed {
+        Json::Null => return body.to_string(),
+        parsed => parsed.prop_nullish("error").ok().flatten(),
+    };
+    match error.and_then(|error| error.prop_nullish("message").ok().flatten()) {
+        None => body.to_string(),
+        Some(message) => message.to_text(),
     }
 }
 
@@ -278,12 +510,17 @@ const MAX_BODY: u64 = 256 * 1024 * 1024;
 /// An HTTP client that does what `fetch` does for the plain case and nothing
 /// of its own: no proxy from the environment (a machine with proxy variables
 /// is handed back before this), no redirects followed (a redirect is handed
-/// back), no status turned into an error.
+/// back), no status turned into an error. `keep_connections`: whether a
+/// request may use a connection an earlier one left open.
 #[cfg(feature = "net")]
-fn agent() -> ureq::Agent {
+fn agent(keep_connections: bool) -> ureq::Agent {
+    let connections = if keep_connections { 16 } else { 0 };
     ureq::Agent::config_builder()
+        .max_idle_connections(connections)
+        .max_idle_connections_per_host(connections)
         .http_status_as_error(false)
         .max_redirects(0)
+        .max_redirects_will_error(false)
         .proxy(None)
         .user_agent(concat!("onenote-cli/", env!("CARGO_PKG_VERSION")))
         // bun gives up on a silent server after five minutes.
@@ -323,6 +560,102 @@ mod tests {
         assert_eq!(text("<html>"), Ok("|<html>".into()));
         assert_eq!(text(""), Ok("|".into()));
         assert_eq!(text(r#"{"error":{"message":{}}}"#), Err(Fail::HandBack));
+    }
+
+    #[test]
+    fn after_a_change_every_answer_has_a_message() {
+        for (body, message) in [
+            (r#"{"error":{"code":"x","message":"Gone"}}"#, "Gone"),
+            (r#"{"error":{"message":{}}}"#, "[object Object]"),
+            (r#"{"error":{"message":["a",null,[1,2]]}}"#, "a,,1,2"),
+            (r#"{"error":{"message":"\ud800"}}"#, "\u{fffd}"),
+            ("null", "null"),
+            ("<html>", "<html>"),
+            ("", ""),
+        ] {
+            assert_eq!(any_error_text(body), message, "{body}");
+        }
+        let done = |status: u16, body: &str| Done { status, body: Ok(body.as_bytes().to_vec()), operation: String::new() }.json();
+        let error = |text: &str| Err(Fail::Error(text.to_string()));
+        assert_eq!(done(204, ""), error("Unexpected end of JSON input"));
+        assert_eq!(done(200, ""), Ok(Json::Null));
+        assert_eq!(done(200, "<html>"), error("JSON Parse error: Unrecognized token '<'"));
+        assert_eq!(done(200, " "), error("JSON Parse error: Unexpected EOF"));
+        assert_eq!(done(200, "nope, no"), error("JSON Parse error: Unexpected identifier \"nope\""));
+        assert_eq!(done(200, "\u{feff}{}"), Ok(Json::Obj(Default::default())));
+    }
+
+    /// A server that answers every request with `reply` (nothing: it closes
+    /// the connection), and counts them.
+    #[cfg(feature = "net")]
+    fn counting(reply: &'static str) -> (Graph, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut graph = Graph::new(true).unwrap();
+        graph.base = format!("http://{}", server.local_addr().unwrap());
+        graph.token.set("parity-test".into()).unwrap();
+        let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = count.clone();
+        std::thread::spawn(move || {
+            for stream in server.incoming() {
+                let mut stream = stream.unwrap();
+                let (mut request, mut buffer) = (Vec::new(), [0u8; 4096]);
+                while !request.windows(4).any(|end| end == b"\r\n\r\n") {
+                    match stream.read(&mut buffer).unwrap_or(0) {
+                        0 => break,
+                        n => request.extend_from_slice(&buffer[..n]),
+                    }
+                }
+                if !request.is_empty() {
+                    seen.fetch_add(1, Ordering::SeqCst);
+                }
+                let _ = stream.write_all(reply.as_bytes());
+            }
+        });
+        (graph, count)
+    }
+
+    /// Whatever comes back, or nothing: a change is sent once, and its
+    /// failure is an error, never `HandBack`.
+    #[cfg(feature = "net")]
+    #[test]
+    fn a_change_is_sent_once() {
+        for method in ["POST", "PATCH", "DELETE"] {
+            for reply in [
+                "",
+                "HTTP/1.1 500 X\r\ncontent-length: 2\r\nconnection: close\r\n\r\nno",
+                "HTTP/1.1 503 X\r\nretry-after: 1\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                "HTTP/1.1 302 X\r\nlocation: /elsewhere\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                "HTTP/1.1 400 X\r\ncontent-length: 32\r\nconnection: close\r\n\r\n{\"error\":{\"code\":\"10008\"}}     ",
+                "HTTP/1.1 400 X\r\ncontent-length: 32\r\nconnection: close\r\n\r\nhalf",
+                "HTTP/1.1 garbage\r\n\r\n",
+                "not HTTP at all",
+            ] {
+                let (graph, count) = counting(reply);
+                let body = (method != "DELETE").then_some(("application/json", "{}"));
+                let answer = graph.change(method, "/x", body);
+                assert!(matches!(answer.map(|_| ()), Err(Fail::Error(_) | Fail::Status { .. })), "{method} {reply}");
+                assert_eq!(count.load(Ordering::SeqCst), 1, "{method} {reply}");
+                assert!(changed());
+            }
+        }
+        // An address that is not Graph's is refused before anything is sent.
+        let (graph, count) = counting("");
+        assert_eq!(graph.change("POST", "https://evil.example/", None).map(|_| ()), Err(Fail::HandBack));
+        assert_eq!(count.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn the_token_goes_to_graph_only() {
+        let mut graph = Graph::new(true).unwrap();
+        graph.base = "http://127.0.0.1:7/v1.0".into();
+        let at = |path: &str| graph.address(path);
+        assert_eq!(at("/me/x y").as_deref(), Some("http://127.0.0.1:7/v1.0/me/x%20y"));
+        assert_eq!(at("").as_deref(), Some("http://127.0.0.1:7/v1.0"));
+        assert_eq!(at("https://graph.microsoft.com/v1.0/me?$skip=2").as_deref(), Some("http://127.0.0.1:7/v1.0/me?$skip=2"));
+        for path in ["https://graph.microsoft.com/beta/me", "https://graph.microsoft.com/v1.0x/me", "https://evil.example/v1.0/me", "http://graph.microsoft.com/v1.0/me", "https://graph.microsoft.com/v1.0/../x", "me", "@evil.example/x"] {
+            assert_eq!(at(path), None, "{path}");
+        }
     }
 
     #[test]

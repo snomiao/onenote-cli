@@ -1,0 +1,18 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 400,
+      "json": {
+        "error": {
+          "message": [
+            "a",
+            {
+              "b": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

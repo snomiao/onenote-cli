@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes the parity cases of the commands that read from Microsoft Graph
+// Writes the parity cases of the commands that talk to Microsoft Graph
 // (rs/src/commands.rs): rs/parity-graph.json, rs/parity-graph-handback.json
 // and what the stand-in for Graph answers, rs/parity/graph/*.json.
 //
@@ -17,11 +17,9 @@
 //   node <rustify>/templates/parity/parity.mjs --cases rs/parity-graph-handback.json \
 //     --rs "node rs/parity/graph.mjs rs/target/release/onenote-cli" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts
 //
-// and on Linux and macOS the same cases on a terminal, from
-// rs/parity-graph-terminal.json, with rs/parity/terminal.py in front of both
-// sides (`python3 rs/parity/terminal.py node rs/parity/graph.mjs …`). There
-// the cases that fail go back to the JavaScript: yargs's help and the error
-// are bun's to colour on a terminal.
+// and on Linux and macOS the same cases on a terminal, with
+// rs/parity/terminal.py in front of both sides (`python3
+// rs/parity/terminal.py node rs/parity/graph.mjs …`).
 //
 // Nothing here talks to Microsoft. Each case runs behind rs/parity/graph.mjs,
 // a local HTTP server that both sides are pointed at (ONENOTE_GRAPH_BASE,
@@ -36,7 +34,9 @@
 // each of them back before the JavaScript would have done anything.
 //
 // The `after` lines compare what each side asked Graph (the stand-in's log:
-// method, address, Content-Type and the made-up token), what each left in
+// method, address, Content-Type, the made-up token and the body, in the order
+// they came: for a command that changes something, that is the proof that the
+// change was made once and as the TypeScript makes it), what each left in
 // the home directory, and the notebook list path resolution keeps in the
 // package directory.
 //
@@ -56,10 +56,11 @@ const write = (file, value) => outputs.set(file, `${JSON.stringify(value, null, 
 
 // ── the stand-in's data ──────────────────────────────────────────────────────
 
-/** The address as fetch sends it, as the stand-in's key. */
+/** The address as fetch sends it, as the stand-in's key: `/me/…`, or `POST /me/…`. */
 const at = (route) => {
-  const url = new URL(`http://127.0.0.1:1/v1.0${route}`);
-  return `GET ${url.pathname}${url.search}`;
+  const [, method = "GET", path] = route.match(/^(?:([A-Z]+) )?(.*)$/s);
+  const url = new URL(`http://127.0.0.1:1/v1.0${path}`);
+  return `${method} ${url.pathname}${url.search}`;
 };
 const hex = (n, width) => n.toString(16).padStart(width, "0");
 const guid = (n) => `${hex(n, 8)}-0000-4000-8000-${hex(n, 12)}`;
@@ -218,20 +219,15 @@ const AFTER_AGAIN = [`sort -u "${LOG}"`, ...AFTER.slice(1)];
 
 const main = [];
 const handbackOnly = [];
-const ON_A_TERMINAL = "on a terminal yargs's help and the error are bun's to colour";
-const WAITS_ON_A_TERMINAL = "on a terminal, where a failure would go back, a 429 goes back at once rather than be waited out twice";
 const YARGS = "a command line Rust does not read; yargs does";
 
 /**
  * One case. `sign` is what rs/parity/auth.mjs puts in HOME ("" for nothing),
  * `graph` the scenery, `cache` a notebook list to start from ([minutes old,
- * the list]), `again` that the binary hands it back after asking Graph,
- * `pipes` that the binary answers it on pipes only: it fails, and on a
- * terminal yargs's help and the error go back to the JavaScript
- * (rs/parity-graph-terminal.json), `waits` that Graph answers 429 first,
- * which on a terminal goes back as well.
+ * the list]), `again` that the binary hands it back after asking Graph (on
+ * some system), `shows` directories whose files are compared as well.
  */
-function make(into, name, args, { sign = "config,alice", graph = "contoso", env = {}, files, setup = [], cache, again, pipes, waits, handback, skip } = {}) {
+function make(into, name, args, { sign = "config,alice", graph = "contoso", env = {}, files, setup = [], cache, again, shows, normalize, handback, skip } = {}) {
   const lines = ['sh "<REPO>/rs/parity/package.sh"'];
   if (sign) lines.push(`node "<REPO>/rs/parity/auth.mjs" "<HOME>" ${sign}`);
   if (cache) {
@@ -248,17 +244,14 @@ function make(into, name, args, { sign = "config,alice", graph = "contoso", env 
     env: { ONENOTE_PARITY_GRAPH: `<REPO>/rs/parity/graph/${graph}.json`, ONENOTE_PARITY_GRAPH_LOG: LOG, ...env },
     ...(files ? { files } : {}),
     setup: lines,
-    after: again ? AFTER_AGAIN : AFTER,
+    after: [...(again ? AFTER_AGAIN : AFTER), ...(shows ? [`node "<REPO>/rs/parity/show.mjs" ${shows.map((dir) => `"${dir}"`).join(" ")}`] : [])],
     ...(handback ? { handback } : {}),
-    ...(pipes ? { pipes: true } : {}),
-    ...(waits ? { waits: true } : {}),
+    ...(normalize ? { normalize } : {}),
     ...(skip ? { skip } : {}),
   });
 }
 const add = (name, args, options) => make(main, name, args, options);
 const back = (name, why, args, options) => make(main, name, args, { ...options, handback: why });
-/** A failure: yargs's help and the error on stderr, on pipes. */
-const fails = (name, args, options) => make(main, name, args, { ...options, pipes: true });
 /** A case whose TypeScript would go to Microsoft: only ever run with --handback. */
 const neverRun = (name, why, args, options) => make(handbackOnly, name, args, { ...options, handback: why });
 
@@ -283,14 +276,14 @@ add("auth whoami: an access token that has expired", ["auth", "whoami"], { sign:
 add("auth whoami: the client id from ONENOTE_CLIENT_ID, no config.json", ["auth", "whoami"], { sign: "alice", env: { ONENOTE_CLIENT_ID: "11111111-2222-4333-8444-555555555555" } });
 add("auth whoami: another client id in ONENOTE_CLIENT_ID", ["auth", "whoami"], { sign: "config,alice", env: { ONENOTE_CLIENT_ID: "99999999-8888-4777-8666-555555555555" } });
 add("auth whoami: LANG=de_DE.UTF-8", ["auth", "whoami"], { env: { LANG: "de_DE.UTF-8" } });
-make(main, "auth whoami: the placeholder client id", ["auth", "whoami"], { sign: "config-placeholder", pipes: true, handback: PLACEHOLDER_ON_WINDOWS });
-make(main, "notebooks list: the placeholder client id", ["notebooks", "list"], { sign: "config-placeholder", pipes: true, handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "auth whoami: the placeholder client id", ["auth", "whoami"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "notebooks list: the placeholder client id", ["notebooks", "list"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
 back("auth whoami: no config.json", "the TypeScript writes one first", ["auth", "whoami"], { sign: "" });
 back("auth whoami: an account in MSAL's format before tenant profiles", "MSAL rewrites the token cache", ["auth", "whoami"], { sign: "config,alice-outdated" });
 back("auth whoami: a token cache that is not JSON", "MSAL reads it as empty; not reproduced", ["auth", "whoami"], { sign: "config,bad-cache" });
 back("auth whoami: another authority", "only the common authority is read", ["auth", "whoami"], { sign: "config-authority,alice" });
-back("auth whoami: --json", YARGS, ["auth", "whoami", "--json"]);
-back("auth list: a word more", YARGS, ["auth", "list", "all"]);
+add("auth whoami: --json", ["auth", "whoami", "--json"]);
+add("auth list: a word more", ["auth", "list", "all"]);
 
 // notebooks list
 add("notebooks list", ["notebooks", "list"]);
@@ -323,8 +316,8 @@ back("notebooks list: a notebook with only a client address", "the address is on
   again: true,
 });
 back("notebooks list: an address that is a number", "only text is taken as an address", ["notebooks", "list"], { graph: notebooksAnswer("number-url", ok({ value: [{ displayName: "N", webUrl: 5 }] })), again: true });
-back("notebooks list: a list that is not a list", "the TypeScript fails on it with a TypeError", ["notebooks", "list"], { graph: notebooksAnswer("value-object", ok({ value: { a: 1 } })), again: true, pipes: true });
-back("notebooks list: an answer that is not JSON", "bun's message for it is not reproduced", ["notebooks", "list"], { graph: notebooksAnswer("not-json", { body: "{ not json" }), again: true, pipes: true });
+back("notebooks list: a list that is not a list", "the TypeScript fails on it with a TypeError", ["notebooks", "list"], { graph: notebooksAnswer("value-object", ok({ value: { a: 1 } })), again: true });
+back("notebooks list: an answer that is not JSON", "bun's message for it is not reproduced", ["notebooks", "list"], { graph: notebooksAnswer("not-json", { body: "{ not json" }), again: true });
 back("notebooks list: a redirect", "fetch follows it", ["notebooks", "list"], {
   graph: scene("redirect", [
     ["/me/onenote/notebooks", { status: 302, headers: { location: "/v1.0/me/onenote/notebooks-moved" } }],
@@ -332,45 +325,43 @@ back("notebooks list: a redirect", "fetch follows it", ["notebooks", "list"], {
   ]),
   again: true,
 });
-back("notebooks list: the connection is dropped", "fetch's error for it is not reproduced", ["notebooks", "list"], { graph: notebooksAnswer("dropped", { drop: true }), again: true, pipes: true });
+back("notebooks list: the connection is dropped", "fetch's error for it is not reproduced", ["notebooks", "list"], { graph: notebooksAnswer("dropped", { drop: true }), again: true });
 back("notebooks list: the 5000-item limit", "the TypeScript then asks OneDrive (for sections and section groups)", ["notebooks", "list"], {
   graph: notebooksAnswer("limit-5000", graphError(400, "10008", "The number of maximum items is exceeded.")),
   again: true,
-  pipes: true,
 });
 
 // Graph's errors and retries
-fails("notebooks list: 401", ["notebooks", "list"], { graph: notebooksAnswer("status-401", graphError(401, "InvalidAuthenticationToken", "Access token has expired or is not yet valid.")) });
-fails("notebooks list: 403", ["notebooks", "list"], { graph: notebooksAnswer("status-403", graphError(403, "40004", "The user does not have access to this notebook.")) });
-fails("notebooks list: 404", ["notebooks", "list"], { graph: notebooksAnswer("status-404", graphError(404, "itemNotFound", "The resource could not be found.")) });
-fails("notebooks list: 500 with an HTML page", ["notebooks", "list"], { graph: notebooksAnswer("status-500", { status: 500, headers: { "content-type": "text/html" }, body: "<html><body>Internal Server Error</body></html>" }) });
-fails("notebooks list: 503 without a message", ["notebooks", "list"], { graph: notebooksAnswer("status-503", { status: 503, json: { error: { code: "serviceNotAvailable" } } }) });
-fails("notebooks list: 502 with an empty body", ["notebooks", "list"], { graph: notebooksAnswer("status-502", { status: 502, body: "" }) });
-fails("notebooks list: an error that is not an object", ["notebooks", "list"], { graph: notebooksAnswer("status-400-text", { status: 400, json: { error: "bad request" } }) });
-fails("notebooks list: an error with a number for a message", ["notebooks", "list"], { graph: notebooksAnswer("status-400-number", { status: 400, json: { error: { code: 7, message: 12.5 } } }) });
-fails("notebooks list: null", ["notebooks", "list"], { graph: notebooksAnswer("status-400-null", { status: 400, body: "null" }) });
-add("notebooks list: 429 with Retry-After, then the list", ["notebooks", "list"], { graph: notebooksAnswer("retry-after", [{ status: 429, headers: { "retry-after": "1" }, json: { error: { code: "TooManyRequests", message: "Slow down" } } }, list([WORK, SCRATCH])]), waits: true });
-add("notebooks list: 429 without Retry-After, then the list", ["notebooks", "list"], { graph: notebooksAnswer("retry-backoff", [{ status: 429, body: "" }, list([WORK])]), waits: true });
+add("notebooks list: 401", ["notebooks", "list"], { graph: notebooksAnswer("status-401", graphError(401, "InvalidAuthenticationToken", "Access token has expired or is not yet valid.")) });
+add("notebooks list: 403", ["notebooks", "list"], { graph: notebooksAnswer("status-403", graphError(403, "40004", "The user does not have access to this notebook.")) });
+add("notebooks list: 404", ["notebooks", "list"], { graph: notebooksAnswer("status-404", graphError(404, "itemNotFound", "The resource could not be found.")) });
+add("notebooks list: 500 with an HTML page", ["notebooks", "list"], { graph: notebooksAnswer("status-500", { status: 500, headers: { "content-type": "text/html" }, body: "<html><body>Internal Server Error</body></html>" }) });
+add("notebooks list: 503 without a message", ["notebooks", "list"], { graph: notebooksAnswer("status-503", { status: 503, json: { error: { code: "serviceNotAvailable" } } }) });
+add("notebooks list: 502 with an empty body", ["notebooks", "list"], { graph: notebooksAnswer("status-502", { status: 502, body: "" }) });
+add("notebooks list: an error that is not an object", ["notebooks", "list"], { graph: notebooksAnswer("status-400-text", { status: 400, json: { error: "bad request" } }) });
+add("notebooks list: an error with a number for a message", ["notebooks", "list"], { graph: notebooksAnswer("status-400-number", { status: 400, json: { error: { code: 7, message: 12.5 } } }) });
+add("notebooks list: null", ["notebooks", "list"], { graph: notebooksAnswer("status-400-null", { status: 400, body: "null" }) });
+add("notebooks list: 429 with Retry-After, then the list", ["notebooks", "list"], { graph: notebooksAnswer("retry-after", [{ status: 429, headers: { "retry-after": "1" }, json: { error: { code: "TooManyRequests", message: "Slow down" } } }, list([WORK, SCRATCH])]) });
+add("notebooks list: 429 without Retry-After, then the list", ["notebooks", "list"], { graph: notebooksAnswer("retry-backoff", [{ status: 429, body: "" }, list([WORK])]) });
 add("notebooks list: 429 with a Retry-After that is no number, then the list", ["notebooks", "list"], {
   graph: notebooksAnswer("retry-date", [{ status: 429, headers: { "retry-after": "Wed, 21 Oct 2026 07:28:00 GMT" }, body: "" }, list([WORK])]),
-  waits: true,
 });
-fails("notebooks list: 429 six times", ["notebooks", "list"], { graph: notebooksAnswer("retry-out", { status: 429, headers: { "retry-after": "1" }, json: { error: { code: "TooManyRequests", message: "Too many requests" } } }) });
-fails("notebooks get: 404", ["notebooks", "get", `1-${guid(0x1ff)}`]);
-back("notebooks list: an error under LC_ALL=ja_JP.UTF-8", "yargs's help in another language", ["notebooks", "list"], { graph: "status-404", env: { LC_ALL: "ja_JP.UTF-8" }, pipes: true, again: true });
-back("notebooks list: an error under LANG=de_DE.UTF-8", "yargs reads the language from LANG as well; not compared", ["notebooks", "list"], { graph: "status-404", env: { LANG: "de_DE.UTF-8" }, pipes: true, again: true });
+add("notebooks list: 429 six times", ["notebooks", "list"], { graph: notebooksAnswer("retry-out", { status: 429, headers: { "retry-after": "1" }, json: { error: { code: "TooManyRequests", message: "Too many requests" } } }) });
+add("notebooks get: 404", ["notebooks", "get", `1-${guid(0x1ff)}`]);
+add("notebooks list: an error under LC_ALL=ja_JP.UTF-8", ["notebooks", "list"], { graph: "status-404", env: { LC_ALL: "ja_JP.UTF-8" } });
+add("notebooks list: an error under LANG=de_DE.UTF-8", ["notebooks", "list"], { graph: "status-404", env: { LANG: "de_DE.UTF-8" } });
 add("notebooks list: LANG=de_DE.UTF-8", ["notebooks", "list"], { env: { LANG: "de_DE.UTF-8" } });
-fails("notebooks list: an error under LANG=en_US.UTF-8", ["notebooks", "list"], { graph: "status-404", env: { LANG: "en_US.UTF-8" } });
+add("notebooks list: an error under LANG=en_US.UTF-8", ["notebooks", "list"], { graph: "status-404", env: { LANG: "en_US.UTF-8" } });
 
 // What hands the whole command back before anything is asked.
 back("notebooks list: ONENOTE_CLI_NO_NATIVE=1", "the user's way out", ["notebooks", "list"], { env: { ONENOTE_CLI_NO_NATIVE: "1" } });
 back("notebooks list: HTTPS_PROXY", "fetch goes through a proxy the binary does not use", ["notebooks", "list"], { env: { HTTPS_PROXY: "http://127.0.0.1:9" } });
 back("notebooks list: a .env here that names ONENOTE_", "bun loads it, and it could set the client id", ["notebooks", "list"], { files: { ".env": "ONENOTE_CACHE_DIR=/nowhere\n" } });
-back("notebooks list: --help", YARGS, ["notebooks", "list", "--help"]);
+add("notebooks list: --help", ["notebooks", "list", "--help"]);
 back("notebooks list: --json twice", YARGS, ["notebooks", "list", "--json", "--json"]);
 back("notebooks list: --limit 2.5", YARGS, ["notebooks", "list", "--limit", "2.5"]);
-back("notebooks list: a word more", YARGS, ["notebooks", "list", "Work"], { pipes: true });
-back("notebooks get: a number", YARGS, ["notebooks", "get", "1e3"], { pipes: true });
+add("notebooks list: a word more", ["notebooks", "list", "Work"]);
+add("notebooks get: a number", ["notebooks", "get", "1e3"]);
 
 // ls: the notebooks, a notebook's sections, a section's pages
 add("ls", ["ls"]);
@@ -384,16 +375,16 @@ add("ls Work/Q&A 'Ideas' list: quotes in a section's name", ["ls", "Work/Q&A 'Id
 // normalizeRef takes a quote off the end of the whole path, and with it the
 // section's last character: the lookup finds nothing, and its 404 sends the
 // TypeScript to the files of onenote sync.
-back("ls Work/Q&A 'Ideas': a quote at the end of the path is taken off", "the TypeScript looks in the files of onenote sync", ["ls", "Work/Q&A 'Ideas'"], { again: true, pipes: true });
+back("ls Work/Q&A 'Ideas': a quote at the end of the path is taken off", "the TypeScript looks in the files of onenote sync", ["ls", "Work/Q&A 'Ideas'"], { again: true });
 add("ls Work/Notizen über: a section's name beyond ASCII", ["ls", "Work/Notizen über"]);
 add("ls Scratch: a notebook without an address", ["ls", "Scratch"]);
-fails("ls Work/Meetings/Retro: a page is no container", ["ls", "Work/Meetings/Retro"]);
-fails("ls a/b/c/d without signing in", ["ls", "a/b/c/d"], { sign: "" });
-fails("ls Nope: no such notebook", ["ls", "Nope"]);
-fails("ls Personal: a notebook on OneDrive for consumers", ["ls", "Personal"]);
-fails("ls Work/Nope: no such section", ["ls", "Work/Nope"]);
-fails("ls Work/Dup: two sections of that name", ["ls", "Work/Dup"]);
-fails("ls Dup: two notebooks of that name", ["ls", "Dup"], {
+add("ls Work/Meetings/Retro: a page is no container", ["ls", "Work/Meetings/Retro"]);
+add("ls a/b/c/d without signing in", ["ls", "a/b/c/d"], { sign: "" });
+add("ls Nope: no such notebook", ["ls", "Nope"]);
+add("ls Personal: a notebook on OneDrive for consumers", ["ls", "Personal"]);
+add("ls Work/Nope: no such section", ["ls", "Work/Nope"]);
+add("ls Work/Dup: two sections of that name", ["ls", "Work/Dup"]);
+add("ls Dup: two notebooks of that name", ["ls", "Dup"], {
   graph: notebooksAnswer("dup", list([WORK, { ...SCRATCH, displayName: "Dup" }, { ...TEAM, displayName: "Dup" }])),
 });
 add("ls Work: from the notebook list of an hour ago", ["ls", "Work"], { cache: [60, FULL] });
@@ -404,11 +395,10 @@ back("ls Work: the notebook list's time in another form", "Date.parse reads it i
 back("ls Work/Meetings: the section lookup is not found", "the TypeScript looks in the files of onenote sync", ["ls", "Work/Meetings"], {
   graph: scene("section-404", [[`${SITE}/onenote/sections${filterSection("Meetings")}`, graphError(404, "itemNotFound", "Not found")]]),
   again: true,
-  pipes: true,
 });
-back("ls: a number", YARGS, ["ls", "2026"], { pipes: true });
-back("ls: help", YARGS, ["ls", "help"]);
-back("ls: two paths", YARGS, ["ls", "Work", "Meetings"], { pipes: true });
+add("ls: a number", ["ls", "2026"]);
+add("ls: help", ["ls", "help"]);
+add("ls: two paths", ["ls", "Work", "Meetings"]);
 
 // notebooks get
 add("notebooks get: an ID", ["notebooks", "get", WORK.id]);
@@ -417,10 +407,10 @@ add("notebooks get: a name with a blank", ["notebooks", "get", "Team Notes"]);
 add("notebooks get: a path to a section", ["notebooks", "get", "Work/Meetings"]);
 add("notebooks get: the notebook's address", ["notebooks", "get", WORK.links.oneNoteWebUrl.href]);
 add("notebooks get: an address with the ID in it", ["notebooks", "get", `https://graph.microsoft.com/v1.0/me/onenote/notebooks/${WORK.id}`]);
-fails("notebooks get: an address on OneDrive for consumers", ["notebooks", "get", PERSONAL.links.oneNoteWebUrl.href]);
-fails("notebooks get: Scratch has no ID route", ["notebooks", "get", "Scratch"]);
-back("notebooks get: an address with a bad escape", "decodeURIComponent throws; its message is the runtime's", ["notebooks", "get", "https://contoso-my.sharepoint.com/personal/x/Documents/100%"], { pipes: true });
-back("notebooks get: nothing", YARGS, ["notebooks", "get"], { pipes: true });
+add("notebooks get: an address on OneDrive for consumers", ["notebooks", "get", PERSONAL.links.oneNoteWebUrl.href]);
+add("notebooks get: Scratch has no ID route", ["notebooks", "get", "Scratch"]);
+back("notebooks get: an address with a bad escape", "decodeURIComponent throws; its message is the runtime's", ["notebooks", "get", "https://contoso-my.sharepoint.com/personal/x/Documents/100%"]);
+add("notebooks get: nothing", ["notebooks", "get"]);
 
 // sections
 add("sections list", ["sections", "list"]);
@@ -433,20 +423,19 @@ add("sections get: an ID", ["sections", "get", MEETINGS.id]);
 add("sections get: a path", ["sections", "get", "Work/Meetings"]);
 add("sections get: the section's address", ["sections", "get", MEETINGS.links.oneNoteWebUrl.href]);
 add("sections get: an address with only the section's file", ["sections", "get", `https://onedrive.live.com/edit.aspx?resid=1&sourcedoc=%7B${SECTION_GUID}%7D&file=Meetings.one`]);
-fails("sections get: a notebook is no section", ["sections", "get", "Work"]);
-fails("sections get: an address without a section", ["sections", "get", "https://onedrive.live.com/redir.aspx?cid=1"]);
+add("sections get: a notebook is no section", ["sections", "get", "Work"]);
+add("sections get: an address without a section", ["sections", "get", "https://onedrive.live.com/redir.aspx?cid=1"]);
 back("sections list -n: two filters", YARGS, ["sections", "list", "-n", "Work", "--notebook", "Team Notes"]);
 back("sections list: the 5000-item limit", "the TypeScript then lists the notebook's files on OneDrive", ["sections", "list", "Work"], {
   graph: scene("sections-5000", [[`${SITE}/onenote/notebooks/${WORK.id}/sections`, graphError(400, "20102", "The maximum number of items has been exceeded.")]]),
   again: true,
-  pipes: true,
 });
 
 // section-groups
 add("section-groups list", ["section-groups", "list"]);
 add("section-groups ls Work", ["section-groups", "ls", "Work"]);
 add("section-groups list -n Scratch --json", ["section-groups", "list", "-n", "Scratch", "--json"]);
-fails("section-groups list Nope", ["section-groups", "list", "Nope"]);
+add("section-groups list Nope", ["section-groups", "list", "Nope"]);
 
 // pages
 add("pages list", ["pages", "list"]);
@@ -469,15 +458,305 @@ add("sections get: two sections of that name, ids in braces: the first", ["secti
   graph: scene("team-first", [[`${SITE}/onenote/sections${filterSectionByUrl("Meetings")}`, ok({ value: [TEAM_MEETINGS, MEETINGS] })]]),
 });
 add("sections get: two sections of that name, told apart by the address", ["sections", "get", MEETINGS.links.oneNoteWebUrl.href], { graph: "plain-client-urls" });
-fails("pages get: two pages of that title by path", ["pages", "get", "Work/Meetings/Twin"]);
-fails("pages get: no such page", ["pages", "get", "Work/Meetings/Nope"]);
-fails("pages get: a section is no page", ["pages", "get", "Work/Meetings"]);
-fails("pages get: an address without a page", ["pages", "get", MEETINGS.links.oneNoteWebUrl.href]);
+add("pages get: two pages of that title by path", ["pages", "get", "Work/Meetings/Twin"]);
+add("pages get: no such page", ["pages", "get", "Work/Meetings/Nope"]);
+add("pages get: a section is no page", ["pages", "get", "Work/Meetings"]);
+add("pages get: an address without a page", ["pages", "get", MEETINGS.links.oneNoteWebUrl.href]);
 back("pages get: the page lookup is not found", "the TypeScript looks in the files of onenote sync", ["pages", "get", "Work/Meetings/Retro"], {
   graph: scene("page-404", [[`${SITE}/onenote/sections/${MEETINGS.id}/pages${filterPage("Retro")}`, graphError(404, "itemNotFound", "Not found")]]),
   again: true,
-  pipes: true,
 });
+
+// ── what yargs answers ───────────────────────────────────────────────────────
+
+// The command line itself, in every command and language, is compared by a
+// test (rs/src/args.rs) and by `rs/help.gen.mjs --check`; here is what the
+// two sides print, and where.
+add("usage: --help", ["--help"], { sign: "" });
+for (const words of ["notebooks", "pages", "read", "export", "pages create", "pages update", "cp", "sync", "auth logout", "search", "upgrade"]) add(`usage: ${words} --help`, [...words.split(" "), "--help"], { sign: "" });
+add("usage: -h before the command", ["-h", "pages", "rename"], { sign: "" });
+add("usage: help as the last word", ["pages", "append", "help"], { sign: "" });
+add("usage: help wins over the version", ["read", "-v", "-h"], { sign: "" });
+add("usage: --version", ["--version"], { sign: "" });
+add("usage: -v after a command", ["pages", "get", "x", "-v"], { sign: "" });
+const LOCALES = "be cs de en es fi fr he hi hu id it ja ko nb nl nn pirate pl pt pt_BR ru th tr uk_UA uz zh_CN zh_TW".split(" ");
+for (const [i, locale] of LOCALES.entries()) {
+  const env = { [["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"][i % 4]]: i % 3 ? `${locale}.UTF-8` : locale };
+  add(`usage: pages update --help in ${locale}`, ["pages", "update", "--help"], { sign: "", env });
+  add(`usage: a missing argument in ${locale}`, ["cp", "x"], { sign: "", env });
+  if (!["ja", "ru", "pirate", "pt_BR", "zh_TW"].includes(locale)) continue;
+  add(`usage: a missing option in ${locale}`, ["pages", "create", "-t", "x"], { sign: "", env });
+  add(`usage: a wrong choice in ${locale}`, ["export", "a", "b", "--format", "$1 {name} \"pdf\""], { sign: "", env });
+  add(`usage: words too many in ${locale}`, ["read", "a", "b", " ", "--foo-bar"], { sign: "", env });
+}
+add("usage: a language yargs does not have", ["cp"], { sign: "", env: { LANG: "sv_SE.UTF-8" } });
+add("usage: LC_ALL comes before LANG", ["cp"], { sign: "", env: { LANG: "de_DE.UTF-8", LC_ALL: "fr_FR.UTF-8" } });
+add("usage: an empty LC_ALL is passed over", ["cp"], { sign: "", env: { LANG: "de_DE.UTF-8", LC_ALL: "" } });
+back("usage: a language with a slash in it", "the name becomes part of a file's name", ["cp"], { sign: "", env: { LC_ALL: "x/de" } });
+back("usage: YARGS_DISABLE_WRAP", "yargs then does not wrap its help", ["cp", "--help"], { sign: "", env: { YARGS_DISABLE_WRAP: "1" } });
+back("usage: FORCE_COLOR=1", "bun colours an error by it", ["cp"], { sign: "", env: { FORCE_COLOR: "1" } });
+back("usage: --no-md", YARGS, ["pages", "create", "--no-md"], { sign: "" });
+back("usage: -abc", YARGS, ["read", "-abc"], { sign: "" });
+back("usage: -- before a name that starts with a dash", YARGS, ["pages", "get", "--", "-x"], { sign: "" });
+add("usage: --position without insert", ["pages", "update", "x", "-t", "body", "-a", "append", "-c", "y", "-p", "after"], { sign: "" });
+add("usage: insert without --position", ["pages", "update", "x", "-t", "#a", "--action=insert", "-c", "y"], { sign: "" });
+add("usage: --md for a title", ["pages", "update", "x", "-t", "title", "-a", "replace", "-c", "y", "--md"], { sign: "" });
+add("usage: an option of another command", ["sections", "list", "--section", "A"], { sign: "" });
+add("usage: no command", [], { sign: "" });
+add("usage: an unknown command", ["frobnicate", "x"], { sign: "" });
+add("usage: a group without its command", ["notebooks"], { sign: "" });
+add("usage: a .env here that is of no concern", ["cp"], { sign: "", files: { ".env": "FOO=bar\n" } });
+back("usage: a .env here that sets LANG", "bun loads it, and yargs reads LANG", ["cp"], { sign: "", files: { ".env": "LANG=de\n" } });
+
+// ── read, pages content, export ──────────────────────────────────────────────
+
+const RES = (n, kind = "$value") => `https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-${hex(n, 32)}!1-${SECTION_GUID}/${kind}`;
+const resourceRoute = (n) => RES(n, "content").replace("https://graph.microsoft.com/v1.0", "");
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const media = (type, base64, status) => ({ ...(status ? { status } : {}), headers: type ? { "content-type": type } : {}, base64 });
+const MEDIA = [
+  [resourceRoute(0x701), media("image/png", PNG)],
+  [resourceRoute(0x702), media("application/octet-stream", Buffer.from("%PDF-1.4 not really").toString("base64"))],
+  [resourceRoute(0x703), graphError(404, "itemNotFound", "Gone")],
+  [resourceRoute(0x704), [{ status: 503, headers: { "retry-after": "1" }, body: "busy" }, media("image/svg+xml; charset=utf-8", Buffer.from("<svg/>").toString("base64"))]],
+  [resourceRoute(0x705), media("", Buffer.from("plain bytes").toString("base64"))],
+];
+const internal = (title, { base = `${DOCS}/Old/Work`, page = guid(0x401) } = {}) => `onenote:Meetings.one#${encodeURIComponent(title)}&amp;section-id={${SECTION_GUID.toUpperCase()}}&amp;page-id={${page.toUpperCase()}}&amp;end&amp;base-path=${base}`;
+const RICH = `<html lang="en-US">\n\t<head>\n\t\t<title>Retro</title>\n\t\t<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />\n\t\t<style>p { color: red }</style>\n\t</head>\n\t<body data-absolute-enabled="true" style="font-family:Calibri;font-size:11pt">\n\t\t<div style="position:absolute;left:48px;top:115px;width:624px">\n\t\t\t<p style="margin-top:0pt">First &amp; second &lt;line&gt;<br />after&nbsp;a break &quot;q&quot; &#39;s&#39; &amp;lt;</p>\n\t\t\t<p>was <span style="text-decoration:line-through">wrong</span>, <del>gone</del> and <s>struck</s></p>\n\t\t\t<h1>Head \u00fcber \u{1f600}</h1>\n\t\t\t<ul>\n\t\t\t\t<li>one</li>\n\t\t\t\t<li><p data-tag="to-do">two</p></li>\n\t\t\t</ul>\n\t\t\t<ol><li>first</li></ol>\n\t\t\t<table style="border:1px solid"><tr><td><p>a|b</p></td><td><b>c</b><br/>d</td><td></td></tr><tr><td>e</td><td><table><tr><td>in 1</td><td>in 2</td></tr><tr><td>in | 3</td></tr></table> after</td></tr></table>\n\t\t\t<TABLE><tr><th>H1</th><th> </th></tr><tr><td>v</td><td><a href="https://h.example/x">cell link</a></td></tr></TABLE>\n\t\t\t<table></table>\n\t\t\t<p>see <a href="https://h.example/a?b=1&amp;c=(2)">web [link]</a>, <a href="${internal("Weekly sync", { page: guid(0x402) })}">page <b>link</b></a>, <a href="mailto:x@h.example">mail</a>, <a name="x">no link</a> and <a href='https://h.example/plain'></a></p>\n\t\t\t<img alt="A [chart]" data-fullres-src="${RES(0x701)}" data-fullres-src-type="image/png" src="${RES(0x799)}" data-src-type="image/jpeg" width="5" />\n\t\t\t<object data-attachment="notes \\ [1].pdf" type="application/pdf" data="${RES(0x702)}" />\n\t\t\t<p><img src="https://h.example/elsewhere.png" /><img alt="nothing" /></p>\n\t\t</div>\n\t</body>\n</html>\n`;
+const ODD_MEDIA = `<p>${[0x701, 0x702, 0x703, 0x704, 0x705].map((n) => `<img src="${RES(n)}" alt=" m${hex(n, 1)} ">`).join("\n")}</p><object data='${RES(0x701, "content")}' type="image/svg+xml"></object><img src="${RES(0x701)}">`;
+const content = (html) => ({ headers: { "content-type": "text/html; charset=utf-8" }, body: html });
+const contentRoute = (n) => `${SITE}/onenote/pages/${n.id}/content`;
+const READS = [
+  [contentRoute(RETRO), content(RICH)],
+  [`/me/onenote/pages/${RETRO.id}/content`, content(RICH)],
+  [contentRoute(WEEKLY), content("<html><head><title>Weekly sync</title></head><body><p>Hello</p></body></html>")],
+  [contentRoute(PLAN), content(ODD_MEDIA)],
+  ...MEDIA,
+  [`${SITE}/onenote/sections/${MEETINGS.id}/pages?$select=id,title&$top=100`, ok({ value: [...PAGES, { id: "x" }, { title: null }, { title: 5 }] })],
+  [`${SITE}/onenote/sections/${QA.id}/pages?$select=id,title&$top=100`, ok({ value: [] })],
+];
+scene("reads", READS);
+const ASSETS = ["<ROOT>/home/pkg/.onenote/assets"];
+const NO_MEDIA_ON_WINDOWS = { win32: "media are left to the JavaScript there: Windows' paths have rules of their own" };
+const read = (name, args, options = {}) => add(name, args, { graph: "reads", ...options });
+/** A read that downloads media, which on Windows goes back after asking Graph. */
+const reads = (name, args, options = {}) => read(name, args, { handback: NO_MEDIA_ON_WINDOWS, again: true, shows: ASSETS, ...options });
+reads("read: a page with everything", ["read", "Work/Meetings/Retro"]);
+reads("read: a page by its Graph ID", ["read", RETRO.id]);
+reads("read: a page by its address", ["read", RETRO.links.oneNoteWebUrl.href]);
+reads("read: media of every kind, one gone, one busy at first", ["read", "Work/Meetings/Plan (v2)"]);
+reads("read: media that are there already", ["read", "Work/Meetings/Retro"], {
+  setup: [`mkdir -p ${ROOT}/.onenote/assets && node -e 'const { createHash } = require("crypto"); const url = process.argv[1].replace("$value", "content"); const hash = createHash("sha1").update(url).digest("hex").slice(0, 10); const id = url.split("/").at(-2); require("fs").writeFileSync(process.argv[2] + "/" + (id + "-" + hash).replace(/[^a-zA-Z0-9._-]+/g, "-") + ".png", "mine")' '${RES(0x701)}' ${ROOT}/.onenote/assets`],
+});
+reads("read: ONENOTE_READ_ASSET_DIR below here", ["read", "Work/Meetings/Retro"], { env: { ONENOTE_READ_ASSET_DIR: "media/./x" }, shows: ["<CWD>"] });
+read("read --html", ["read", "Work/Meetings/Retro", "--html"]);
+read("read --html: a page by its address", ["read", "--html", RETRO.links.oneNoteWebUrl.href]);
+read("read: a small page", ["read", "Work/Meetings/Weekly sync"], { graph: scene("weekly", [...READS, [`${SITE}/onenote/sections/${MEETINGS.id}/pages${filterPage("Weekly sync")}`, ok({ value: [WEEKLY] })]]) });
+read("read: a section", ["read", "Work/Meetings"]);
+read("read --html: a section", ["read", "Work/Meetings", "--html"]);
+read("read: a section without pages", ["read", "Work/Q&A 'Ideas' list"]);
+read("read: a notebook", ["read", "Work"]);
+read("read: a notebook by its address", ["read", WORK.links.oneNoteWebUrl.href]);
+read("read: a section by its address", ["read", MEETINGS.links.oneNoteWebUrl.href]);
+read("read: a media file by its address", ["read", RES(0x702)], { handback: NO_MEDIA_ON_WINDOWS, shows: ASSETS });
+read("read: a media file that is gone", ["read", RES(0x703)], { handback: NO_MEDIA_ON_WINDOWS });
+read("read: no such page", ["read", "Work/Meetings/Nope"]);
+read("read: an address of nothing", ["read", "https://h.example/x"]);
+read("read: an ID that is no page", ["read", "1-0123456789abcdef"]);
+read("read: an empty page", ["read", "Work/Meetings/Retro"], { graph: scene("empty-page", [...READS, [contentRoute(RETRO), content("")]]) });
+read("read --html: an empty page", ["read", "Work/Meetings/Retro", "--html"], { graph: "empty-page" });
+read("read: 403 for the page", ["read", "Work/Meetings/Retro"], { graph: scene("page-403", [...READS, [contentRoute(RETRO), graphError(403, "40003", "No access")]]) });
+read("read: 429, then the page", ["read", "Work/Meetings/Weekly sync"], {
+  graph: scene("page-429", [...READS, [`${SITE}/onenote/sections/${MEETINGS.id}/pages${filterPage("Weekly sync")}`, ok({ value: [WEEKLY] })], [contentRoute(WEEKLY), [{ status: 429, headers: { "retry-after": "1" }, body: "" }, content("<p>at last</p>")]]]),
+});
+back("read: a letter that is longer when small", "the TypeScript looks for tables by place in the text made small", ["read", "Work/Meetings/Retro"], {
+  graph: scene("dotted-i", [...READS, [contentRoute(RETRO), content("<p>\u0130</p><table><tr><td>x</td></tr></table>")]]),
+  again: true,
+});
+back("read: a link that cannot be decoded", "decodeURIComponent throws", ["read", "Work/Meetings/Retro"], { graph: scene("bad-link", [...READS, [contentRoute(RETRO), content('<a href="onenote:100%.one#x&base-path=https://h.example/n">x</a>')]]), again: true });
+// Addresses of Doc.aspx with the Graph ids in them.
+const DOC = (query) => `https://${HOST}/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B${guid(0x501)}%7D&file=Meetings.one&${query}`;
+const FILE_ID = `wdsectionfileid=%7B${SECTION_GUID.toUpperCase()}%7D`;
+const DOC_PAGE = DOC(`wdpartid=%7B${guid(0x401).toUpperCase()}%7D%7B7%7D&${FILE_ID}`);
+const DOC_PAGE_ID = `1-${guid(0x401).replace(/-/g, "")}!7-${SECTION_GUID}`;
+const BY_ID = [
+  ...READS,
+  [`${SITE}/onenote/pages/${DOC_PAGE_ID}/content`, content("<p>by id</p>")],
+  [`${SITE}/onenote/pages/${DOC_PAGE_ID}?$select=id,title,links`, ok({ id: DOC_PAGE_ID, title: "By ID", links: RETRO.links })],
+  [`${SITE}/onenote/sections/1-${SECTION_GUID}?$select=displayName`, ok({ displayName: "Meetings" })],
+  [`${SITE}/onenote/sections/1-${SECTION_GUID}/pages?$select=id,title&$top=100`, ok({ value: [RETRO, WEEKLY] })],
+  [`${SITE}/onenote/sections/1-${SECTION_GUID}/pages?$select=id,title,links&$top=100&$orderby=order`, ok({ value: [RETRO] })],
+];
+scene("by-id", BY_ID);
+read("read: an address with the page's Graph ID", ["read", DOC_PAGE], { graph: "by-id" });
+read("read: an address with the page's Graph ID, without its title", ["read", DOC_PAGE], { graph: scene("by-id-untitled", [...BY_ID, [`${SITE}/onenote/pages/${DOC_PAGE_ID}?$select=id,title,links`, graphError(500, "x", "no")]]) });
+read("read: an address with the section's Graph ID", ["read", DOC(FILE_ID)], { graph: "by-id" });
+read("read: an address with a Graph ID that is not found, then by name", ["read", DOC(FILE_ID)], { graph: "reads" });
+// Sections of OneDrive for consumers.
+const LIVE = `https://onedrive.live.com/edit.aspx?resid=1&sourcedoc=%7B${SECTION_GUID}%7D&file=Meetings.one`;
+const LIVE_PAGE = `${LIVE}&wd=target%28Meetings.one%7C${SECTION_GUID}%2FRetro%7C${guid(0x401)}%2F%29`;
+scene("live", [...READS, [`/me/onenote/sections/0-${SECTION_GUID}/pages?$select=id,title,links&$top=100`, ok({ value: [WEEKLY, RETRO] })], [`/me/onenote/sections/0-${SECTION_GUID}?$select=displayName`, ok({ displayName: "Meetings" })], [`/me/onenote/pages/${RETRO.id}/content`, content("<p>live</p>")]]);
+read("read: a section on OneDrive", ["read", LIVE], { graph: "live" });
+read("read: a page on OneDrive", ["read", LIVE_PAGE], { graph: "live" });
+read("read: a section on OneDrive that is gone", ["read", LIVE]);
+// Links to other pages: from the search index, or by the notebook's name.
+const LINKS = `<p>${[internal("In the index"), internal("Elsewhere", { page: guid(0x4ff) }), internal("Unknown (notebook)", { base: "https://h.example/n/Gone", page: guid(0x4fe) }), `onenote:https://h.example/x.one`, `onenote:Meetings.one#&amp;section-id=${SECTION_GUID}&amp;base-path=${DOCS}/Old/Work`].map((href, i) => `<a href="${href}">l${i}</a>`).join(" ")}</p>`;
+scene("links", [...READS, [contentRoute(RETRO), content(LINKS)]]);
+const INDEX = [{ page_guid: guid(0x401), notebook: "Work", section: "Meetings", title: "In the index", body: "x", web_url: "https://h.example/current?wd=(1)" }];
+write(path.join(GRAPH_DIR, "index.json"), INDEX);
+read("read: links to other pages", ["read", "Work/Meetings/Retro"], { graph: "links" });
+read("read: links to pages in the search index", ["read", "Work/Meetings/Retro"], {
+  graph: "links",
+  setup: [`bun "<REPO>/rs/parity/make-db.ts" "<REPO>/rs/parity/graph/index.json" --wal empty`],
+  handback: { win32: "SQLite is not compiled in there" },
+  again: true,
+});
+read("pages content", ["pages", "content", "Work/Meetings/Retro"]);
+read("pages content: an ID", ["pages", "content", RETRO.id]);
+read("pages content: no such page", ["pages", "content", "Work/Meetings/Nope"]);
+read("pages content: in quotes after =", ["sections", "list", "--notebook='Work'"]);
+read("pages content: two pairs of quotes after =", ["sections", "list", "--notebook=\"'Work'\""]);
+
+const ON_WINDOWS = { win32: "export is left to the JavaScript there: Windows' paths have rules of their own" };
+/** Media are downloaded side by side, so the requests are compared as a set. */
+const exports_ = (name, args, options = {}) => read(name, ["export", ...args], { handback: ON_WINDOWS, again: true, shows: ["<CWD>"], ...options });
+exports_("export: a page to a .md file", ["Work/Meetings/Retro", "out/retro.md"]);
+exports_("export: a page to a .html file", ["Work/Meetings/Retro", "retro.HTML"]);
+exports_("export: a page to a directory", ["Work/Meetings/Plan (v2)", "./out/../here"]);
+exports_("export: a page as HTML to a directory", [RETRO.id, "d", "--format", "html"]);
+exports_("export: --format before the file's ending, and --assets-dir", ["Work/Meetings/Retro", "x.html", "--format=md", "--assets-dir", "../cwd/m"]);
+exports_("export: a page by its address", [DOC_PAGE, "x.md"], { graph: "by-id" });
+exports_("export: a page by its address, whose title is not to be had", [DOC_PAGE, "x"], { graph: "by-id-untitled" });
+exports_("export: a section by its address", [DOC(FILE_ID), "s"], { graph: scene("by-id-export", [...BY_ID, [contentRoute(RETRO), content("<p>r</p>")]]) });
+const listing = (id) => `${SITE}/onenote/sections/${id}/pages?$select=id,title,links&$top=100&$orderby=order`;
+const MORE = `${SITE}/onenote/sections/${MEETINGS.id}/pages?$select=id,title,links&$top=100&$orderby=order&$skip=1`;
+exports_("export: a section, its pages on two answers", ["Work/Meetings", "s"], {
+  graph: scene("two-answers", [...READS, [listing(MEETINGS.id), ok({ value: [WEEKLY], "@odata.nextLink": `https://graph.microsoft.com/v1.0${MORE}` })], [MORE, ok({ value: [] })]]),
+});
+const TITLES = ["a/b: c?", "A-B- C-", "..", "CON", "tab\there"].map((title, i) => ({ ...page(0x410 + i, title) }));
+exports_("export: a section, titles that are no file names", ["Work/Meetings", "s", "--format", "html"], {
+  // The TypeScript writes the pages as they come: here one after another.
+  graph: scene("odd-titles", [...READS, [listing(MEETINGS.id), ok({ value: TITLES })], ...TITLES.map((p, i) => [contentRoute(p), { ...content(`<html><HEAD lang="x"></HEAD><p>${i}</p></html>`), delay: 500 * i }])]),
+});
+exports_("export: a section without pages", ["Work/Q&A 'Ideas' list", "s"], { graph: scene("no-pages", [...READS, [listing(QA.id), ok({ value: [] })]]) });
+exports_("export: a section, one page of which fails", ["Work/Meetings", "s"], {
+  graph: scene("page-fails", [...READS, [listing(MEETINGS.id), ok({ value: [RETRO] })], [contentRoute(RETRO), graphError(500, "x", "no")]]),
+  handback: "what is written by then depends on which request was faster",
+  again: true,
+});
+exports_("export: a notebook", ["Work", "n"], { graph: scene("notebook-export", [...READS, [`${SITE}/onenote/notebooks/${WORK.id}/sections?$select=id,displayName&$top=100`, ok({ value: [] })], [`${SITE}/onenote/notebooks/${WORK.id}/sectionGroups?$select=id,displayName&$top=100`, ok({ value: [] })]]), handback: "notebooks and section groups are not ported" });
+exports_("export: no such page", ["Work/Meetings/Nope", "x.md"]);
+exports_("export: an address of nothing", ["https://h.example/x", "x.md"]);
+exports_("export: [date] in the path", ["Work/Meetings/Retro", "[DATE]/x.md"], { normalize: [["\\d{4}-\\d\\d-\\d\\d(?=/)", "<TODAY>"]] });
+
+// ── commands that change something ───────────────────────────────────────────
+
+// Each request arrives once, and none after it but those the TypeScript
+// makes: the log is compared line by line. None of these goes back.
+const POST = (route) => `POST ${route}`;
+const PATCH = (route) => `PATCH ${route}`;
+const created = (json) => ({ status: 201, json });
+const NB = "/me/onenote/notebooks";
+const change = (name, args, entries, options = {}) => add(name, args, { graph: scene(name.replace(/[^a-zA-Z0-9]+/g, "-").replace(/-$/, "").toLowerCase(), [...READS, ...entries]), ...options });
+change("notebooks create", ["notebooks", "create", 'New "one" \\ \u00fc\u{1f600}'], [[POST(NB), created({ id: "1-new", displayName: "New" })]]);
+change("notebooks create: 409", ["notebooks", "create", "Work"], [[POST(NB), graphError(409, "20117", "An item with this name already exists in this location.")]]);
+change("notebooks create: 500 is not asked again", ["notebooks", "create", "x"], [[POST(NB), { status: 500, headers: { "content-type": "text/html" }, body: "<html>\nno</html>" }]]);
+change("notebooks create: the 5000-item code does not go back", ["notebooks", "create", "x"], [[POST(NB), graphError(400, "10008", "Too many items.")]]);
+change("notebooks create: 503", ["notebooks", "create", "x"], [[POST(NB), { status: 503, headers: { "retry-after": "1" }, body: "" }]]);
+change("notebooks create: 429, then created", ["notebooks", "create", "x"], [[POST(NB), [{ status: 429, headers: { "retry-after": "1" }, body: "" }, created({ id: "1-new", displayName: "x" })]]]);
+change("notebooks create: 429 six times", ["notebooks", "create", "x"], [[POST(NB), { status: 429, headers: { "retry-after": "1" }, json: { error: { message: "Slow" } } }]]);
+change("notebooks create: the connection is dropped", ["notebooks", "create", "x"], [[POST(NB), { drop: true }]]);
+change("notebooks create: the answer is cut off", ["notebooks", "create", "x"], [[POST(NB), { ...created({ id: "1-new", displayName: "a longer name than that" }), cut: true }]]);
+change("notebooks create: an answer without a body", ["notebooks", "create", "x"], [[POST(NB), { status: 204 }]]);
+change("notebooks create: an empty answer", ["notebooks", "create", "x"], [[POST(NB), { status: 201, body: "" }]]);
+change("notebooks create: a web page for an answer", ["notebooks", "create", "x"], [[POST(NB), { status: 200, body: "<html></html>" }]]);
+change("notebooks create: a word for an answer", ["notebooks", "create", "x"], [[POST(NB), { status: 200, body: "done" }]]);
+change("notebooks create: null for an answer", ["notebooks", "create", "x"], [[POST(NB), { status: 200, body: "null" }]]);
+change("notebooks create: values that are no text", ["notebooks", "create", "x"], [[POST(NB), created({ id: 12.5, displayName: null })]]);
+change("notebooks create: nothing in the answer", ["notebooks", "create", "x"], [[POST(NB), created({ id: true })]]);
+change("notebooks create: half a character in the answer", ["notebooks", "create", "x"], [[POST(NB), { status: 201, body: '{"id":"a\\ud83d","displayName":"b"}' }]]);
+change("notebooks create: an error of another shape", ["notebooks", "create", "x"], [[POST(NB), { status: 400, json: { error: { message: ["a", { b: 1 }] } } }]]);
+change("notebooks create: in Japanese, 403", ["notebooks", "create", "x"], [[POST(NB), graphError(403, "x", "no")]], { env: { LANG: "ja_JP.UTF-8" } });
+back("notebooks create: a language that is not read here", "whether an error can be printed is settled first", ["notebooks", "create", "x"], { graph: "notebooks-create", env: { LC_ALL: "x/y" } });
+back("notebooks create: FORCE_COLOR=0", "whether an error can be printed is settled first", ["notebooks", "create", "x"], { graph: "notebooks-create", env: { FORCE_COLOR: "0" } });
+add("notebooks create: without a client id", ["notebooks", "create", "x"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+const DRIVE_ITEM = `${SITE}/drive/items/01ABC`;
+const driveFolder = (name) => `${SITE}/drive/root:/Notebooks/${encodeURIComponent(name)}:`;
+change("notebooks rename: on SharePoint, its folder", ["notebooks", "rename", "Work", "Work 2"], [[driveFolder("Work"), ok({ id: "01ABC" })], [PATCH(DRIVE_ITEM), ok({ id: "01ABC", name: "ignored" })]]);
+change("notebooks rename: a folder that is not there", ["notebooks", "rename", "Team Notes", "x"], [[driveFolder("Team Notes"), graphError(404, "itemNotFound", "Not here")]]);
+change("notebooks rename: a folder without an ID", ["notebooks", "rename", "Work", "x"], [[driveFolder("Work"), ok({ id: "" })]]);
+change("notebooks rename: 423", ["notebooks", "rename", "Work", "x"], [[driveFolder("Work"), ok({ id: "01ABC" })], [PATCH(DRIVE_ITEM), graphError(423, "resourceLocked", "Locked")]]);
+change("notebooks rename: an ID", ["notebooks", "rename", SCRATCH.id, "Pad"], [[PATCH(`/me/onenote/notebooks/${SCRATCH.id}`), ok({ displayName: "Pad" })]]);
+add("notebooks rename: no such notebook", ["notebooks", "rename", "Nope", "x"], { graph: "reads" });
+change("sections create", ["sections", "create", "-n", "Work", "--name", "New"], [[POST(`${SITE}/onenote/notebooks/${WORK.id}/sections`), created({ id: "1-s", displayName: "New" })]]);
+change("sections create: a notebook's ID, quoted after =", ["sections", "create", `--notebook="${SCRATCH.id}"`, "--name='a b'"], [[POST(`/me/onenote/notebooks/${SCRATCH.id}/sections`), created({ id: "1-s", displayName: "a b" })]]);
+add("sections create: no such notebook", ["sections", "create", "-n", "Nope", "--name", "x"], { graph: "reads" });
+change("sections rename", ["sections", "rename", "Work/Meetings", "Talks"], [[PATCH(`${SITE}/onenote/sections/${MEETINGS.id}`), ok({ displayName: "Talks" })]]);
+change("sections rename: null for an answer", ["sections", "rename", MEETINGS.id, "Talks"], [[PATCH(`/me/onenote/sections/${MEETINGS.id}`), { body: "null" }]]);
+const PAGES_OF_MEETINGS = `${SITE}/onenote/sections/${MEETINGS.id}/pages`;
+const MADE = [[POST(PAGES_OF_MEETINGS), created({ id: "1-p", title: "T" })]];
+change("pages create", ["pages", "create", "-s", "Work/Meetings", "-t", "T & <b>", "-b", "<p>x</p>\n<p>\u00fc</p>"], MADE);
+add("pages create: without a body", ["pages", "create", "--section", "Work/Meetings", "--title", "T"], { graph: "pages-create" });
+add("pages create: a body of blanks", ["pages", "create", "--section", "Work/Meetings", "--title", "T", "--body", " \n ", "--md"], { graph: "pages-create" });
+const NOTES_MD = "# Title *a*\r\n\r\npara `co<de>` **b** __c__ *d* _e_ [l](https://h.example/?a=1&b=2)\nnext | line\n\n- one\n* two `x`\n+ three\n1. first\n2. second\n\n> quote *q*\n>none\n***\n- - -\n```ts-x\nconst a = \"<b>\";\n\n  x\n```\n####### seven\n###### six\n```\nopen `end`\n  tail";
+add("pages create: --md", ["pages", "create", "--section", "Work/Meetings", "--title", "T", "--md", "--body", NOTES_MD], { graph: "pages-create" });
+for (const [i, md] of ["a*b*c *d*e* f* _g_h_ (_i_) **j*k** `l``m`", "\u{1f600}*x*\u{1f600} \u00e4_y_ \u00e4*z*\u00e4 [a](b) [c](https://d e) [\u00fc](http://\u00fc)", "```\nx\n```y\n```\nz\n```", "1) no\n-no\n--- -\n#no\n# \u00a0yes\u2028no\n\u00a0- nbsp", "\\*a\\* & &amp;", "***a*** ___b___ ****", "- a\n\n- b\n1. c\ntext\n- d"].entries()) {
+  add(`pages create: --md, text ${i + 1}`, ["pages", "create", "--section", "Work/Meetings", "--title", "T", "--md", `--body=${md}`], { graph: "pages-create" });
+}
+add("pages create: a notebook is no section", ["pages", "create", "-s", "Work", "-t", "T"], { graph: "reads" });
+const CONTENT_OF_RETRO = PATCH(contentRoute(RETRO));
+const DONE = [[CONTENT_OF_RETRO, { status: 204 }]];
+change("pages append", ["pages", "append", "Work/Meetings/Retro", "-c", "<p>\"more\"</p>"], DONE);
+add("pages append: --md", ["pages", "append", "Work/Meetings/Retro", "--md", "--content=- a\n- b"], { graph: "pages-append" });
+back("pages append: a text that starts with a dash", "yargs takes it for an option, and appends nothing", ["pages", "append", "Work/Meetings/Retro", "--md", "-c", "- a\n- b"], { graph: "pages-append" });
+add("pages append: nothing", ["pages", "append", "Work/Meetings/Retro", "-c", ""], { graph: "pages-append" });
+change("pages append: 400", ["pages", "append", "Work/Meetings/Retro", "-c", "x"], [[CONTENT_OF_RETRO, graphError(400, "20135", "Bad \u201cHTML\u201d")]]);
+change("pages append: the connection is dropped", ["pages", "append", "Work/Meetings/Retro", "-c", "x"], [[CONTENT_OF_RETRO, { drop: true }]]);
+change("pages append: an ID", ["pages", "append", RETRO.id, "-c", "x"], [[PATCH(`/me/onenote/pages/${RETRO.id}/content`), { status: 204 }]]);
+add("pages rename", ["pages", "rename", "Work/Meetings/Retro", "New %s \"title\""], { graph: "pages-append" });
+add("pages rename: by the page's address", ["pages", "rename", RETRO.links.oneNoteWebUrl.href, "x"], { graph: "pages-append" });
+add("pages update: append to an element", ["pages", "update", "Work/Meetings/Retro", "-t", "#p:{1}", "-a", "append", "-c", "x"], { graph: "pages-append" });
+add("pages update: insert before", ["pages", "update", "Work/Meetings/Retro", "--target=#p", "--action=insert", "--position=before", "--content=**x**", "--md"], { graph: "pages-append" });
+const { createHash } = await import("node:crypto");
+const SHA = createHash("sha256").update(RICH).digest("hex").slice(0, 4);
+const replace = (...more) => ["pages", "update", "Work/Meetings/Retro", "-t", "body", "-a", "replace", "-c", "x", ...more];
+add("pages update: replace without --sha is a dry run", replace(), { graph: "pages-append" });
+add("pages update: replace with the page's sha", replace("--sha", SHA), { graph: "pages-append" });
+add("pages update: replace with another sha", replace("--sha", "0000"), { graph: "pages-append" });
+add("pages update: replace with an empty --sha", replace("--sha="), { graph: "pages-append" });
+const GONE = [[`DELETE ${SITE}/onenote/pages/${RETRO.id}`, { status: 204 }]];
+change("rm: a dry run without --sha", ["rm", "Work/Meetings/Retro"], GONE);
+const RM = "rm-a-dry-run-without-sha";
+add("rm: with the page's sha", ["rm", "Work/Meetings/Retro", "--sha", SHA], { graph: RM });
+add("delete: with another sha", ["delete", "Work/Meetings/Retro", "--sha", "beef"], { graph: RM });
+add("pages delete: with the page's sha", ["pages", "delete", "Work/Meetings/Retro", `--sha=${SHA}`], { graph: RM });
+add("pages delete: a page by its address", ["pages", "delete", RETRO.links.oneNoteWebUrl.href, "--sha", SHA], { graph: RM });
+add("rm: a section is no page", ["rm", "Work/Meetings", "--sha", SHA], { graph: RM });
+add("rm: no such page", ["rm", "Work/Meetings/Nope", "--sha", SHA], { graph: RM });
+change("rm: 404 for the change", ["rm", "Work/Meetings/Retro", "--sha", SHA], [[`DELETE ${SITE}/onenote/pages/${RETRO.id}`, graphError(404, "20102", "Gone already")]]);
+// The one known difference: when a connection that was used before is closed
+// without an answer, bun's fetch sends a DELETE a second time by itself (not
+// a POST or PATCH). The binary sends every change once (a test in
+// rs/src/graph.rs counts them). So here the requests are compared as a set.
+change("rm: the connection is dropped (bun sends the DELETE twice, the binary once)", ["rm", "Work/Meetings/Retro", "--sha", SHA], [[`DELETE ${SITE}/onenote/pages/${RETRO.id}`, { drop: true }]], { again: true });
+change("rm: the page changes between the two looks at it", ["rm", "Work/Meetings/Retro", "--sha", SHA], [...GONE, [contentRoute(RETRO), content(`${RICH} `)]]);
+add("rename: a notebook", ["rename", "Work", "Work 2"], { graph: "notebooks-rename-on-sharepoint-its-folder" });
+add("rename: a section", ["rename", "Work/Meetings", "Talks"], { graph: "sections-rename" });
+add("rename: a page", ["rename", "Work/Meetings/Retro/", "x"], { graph: "pages-append" });
+add("rename: an ID", ["rename", "0-1234567890abcdef", "x"], { graph: "reads" });
+add("rename: an address", ["rename", "https://h.example/", "x"], { graph: "reads" });
+change("rename: a section, null for an answer", ["rename", "Work/Meetings", "x"], [[PATCH(`${SITE}/onenote/sections/${MEETINGS.id}`), { body: "null" }]]);
+const COPY = POST(`${SITE}/onenote/sections/${MEETINGS.id}/copyToNotebook`);
+const OPERATION = "/me/onenote/operations/copy-1";
+const accepted = { status: 202, headers: { "operation-location": `https://graph.microsoft.com/v1.0${OPERATION}` } };
+change("cp", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [ok({ status: "running" }), ok({ status: "completed", resourceLocation: "https://graph.microsoft.com/v1.0/me/onenote/sections/1-c" })]]]);
+change("cp: it fails", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, ok({ status: "failed", error: { code: "x", message: "No \"room\"" } })]]);
+change("cp: completed, and no word of where", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, ok({ status: "completed" })]]);
+change("cp: Graph does not say where to ask", ["cp", "Work/Meetings", "Team Notes"], [[COPY, { status: 202 }]]);
+change("cp: the state cannot be read", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [{ json: {} }, graphError(500, "x", "Oops")]]]);
+change("cp: 400", ["cp", "Work/Meetings", "Team Notes"], [[COPY, graphError(400, "x", "Not that one")]]);
+add("cp: between two places", ["cp", MEETINGS.id, "Work"], { graph: "reads" });
+add("cp: no such notebook", ["cp", "Work/Meetings", "Nope"], { graph: "reads" });
 
 // Never run against the TypeScript: its MSAL would ask Microsoft's sign-in
 // service for a token (or show the device code sign-in).
@@ -498,14 +777,15 @@ neverRun("pages get: no access token", TO_MICROSOFT, ["pages", "get", RETRO.id],
 // ── output ───────────────────────────────────────────────────────────────────
 
 const spec = (cases) => ({ env: { ONENOTE_CLI_PACKAGE_ROOT: "<HOME>/pkg", TZ: "UTC" }, normalize: [["\r\r\n", "\r\n"]], cases });
-// `pipes` and `waits` say how a case is written, and are no part of it.
-const plainCase = (c) => Object.fromEntries(Object.entries(c).filter(([key]) => key !== "pipes" && key !== "waits"));
-// On a terminal a case that goes back there may have asked Graph first.
-const onATerminal = (c) => (typeof c.handback === "string" ? c : c.pipes ? { ...c, handback: ON_A_TERMINAL, after: AFTER_AGAIN } : c.waits ? { ...c, handback: WAITS_ON_A_TERMINAL, after: AFTER_AGAIN } : c);
-write(path.join(HERE, "parity-graph.json"), spec(main.map(plainCase)));
-write(path.join(HERE, "parity-graph-terminal.json"), spec(main.map((c) => plainCase(onATerminal(c)))));
+write(path.join(HERE, "parity-graph.json"), spec(main));
 write(path.join(HERE, "parity-graph-handback.json"), spec(handbackOnly));
-for (const [name, scenery] of Object.entries(SCENES)) write(path.join(GRAPH_DIR, `${name}.json`), scenery);
+// A scenery is written as what it has beside another one (graph.mjs reads
+// `extends`).
+for (const [name, scenery] of Object.entries(SCENES)) {
+  const base = ["reads", "contoso"].find((base) => base !== name && Object.keys(SCENES[base]).every((key) => key in scenery));
+  const more = Object.entries(scenery).filter(([key, replies]) => !base || JSON.stringify(replies) !== JSON.stringify(SCENES[base][key]));
+  write(path.join(GRAPH_DIR, `${name}.json`), { ...(base ? { extends: base } : {}), ...Object.fromEntries(more) });
+}
 
 const mode = process.argv[2];
 if (mode === "--list") {

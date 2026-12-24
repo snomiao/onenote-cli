@@ -14,14 +14,19 @@
 // What the server answers comes from the file ONENOTE_PARITY_GRAPH names
 // (rs/parity/graph/<name>.json, written by rs/parity-graph.gen.mjs):
 //
-//   { "GET /v1.0/me/onenote/notebooks": [<reply>, ...], ... }
+//   { "extends": "contoso", "GET /v1.0/me/onenote/notebooks": [<reply>, ...], ... }
 //
 // keyed by the method and the request target exactly as it arrived. The
 // replies of a key are given in turn; the last one repeats. A reply is
 //   { "status": 200, "headers": { ... }, "json": <value> }   JSON
 //   { "status": 200, "headers": { ... }, "body": "<text>" }  any text
+//   { "headers": { ... }, "base64": "<bytes>" }               any bytes
 //   { "drop": true }                                          no answer: the
 //                                                             connection is closed
+//   { "cut": true, ... }                                      half of the body,
+//                                                             then the same
+//   { "delay": 500, ... }                                     the same, so many
+//                                                             milliseconds later
 // with 200 when "status" is left out. A request no key matches gets 404 and
 // a Graph error saying so.
 //
@@ -39,6 +44,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
+import path from "node:path";
 
 const [program, ...programArgs] = process.argv.slice(2);
 if (!program) {
@@ -53,7 +59,12 @@ if (!home || !/rustify-parity-/.test(home)) {
 }
 
 const scenarioFile = process.env.ONENOTE_PARITY_GRAPH;
-const routes = scenarioFile ? JSON.parse(fs.readFileSync(scenarioFile, "utf8")) : {};
+/** A file's answers, over those of the file beside it that it extends. */
+const read = (file) => {
+  const { extends: base, ...routes } = JSON.parse(fs.readFileSync(file, "utf8"));
+  return base ? { ...read(path.join(path.dirname(file), `${base}.json`)), ...routes } : routes;
+};
+const routes = scenarioFile ? read(scenarioFile) : {};
 const used = new Map();
 const logFile = process.env.ONENOTE_PARITY_GRAPH_LOG;
 const lines = [];
@@ -68,9 +79,9 @@ const server = http.createServer((req, res) => {
   const chunks = [];
   req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {
-    const body = Buffer.concat(chunks).toString("utf8");
+    const asked = Buffer.concat(chunks).toString("utf8");
     const key = `${req.method} ${req.url}`;
-    lines.push([key, `content-type: ${req.headers["content-type"] ?? "(none)"}`, `authorization: ${shown(req.headers.authorization)}`, ...(body ? [`body: ${body}`] : [])].join("\t"));
+    lines.push([key, `content-type: ${req.headers["content-type"] ?? "(none)"}`, `authorization: ${shown(req.headers.authorization)}`, ...(asked ? [`body: ${asked}`] : [])].join("\t"));
     const replies = routes[key];
     if (!replies) {
       res.writeHead(404, { "content-type": "application/json" });
@@ -84,9 +95,20 @@ const server = http.createServer((req, res) => {
       req.socket.destroy();
       return;
     }
+    if (reply.cut) {
+      const text = JSON.stringify(reply.json);
+      res.writeHead(reply.status ?? 200, { "content-type": "application/json", "content-length": text.length, ...reply.headers });
+      res.write(text.slice(0, text.length / 2), () => setTimeout(() => req.socket.destroy(), 50));
+      return;
+    }
     const headers = { ...(reply.json !== undefined ? { "content-type": "application/json" } : {}), ...reply.headers };
-    res.writeHead(reply.status ?? 200, headers);
-    res.end(reply.json !== undefined ? JSON.stringify(reply.json) : (reply.body ?? ""));
+    const body = reply.json !== undefined ? JSON.stringify(reply.json) : reply.base64 !== undefined ? Buffer.from(reply.base64, "base64") : (reply.body ?? "");
+    const send = () => {
+      res.writeHead(reply.status ?? 200, headers);
+      res.end(body);
+    };
+    if (reply.delay) setTimeout(send, reply.delay);
+    else send();
   });
 });
 

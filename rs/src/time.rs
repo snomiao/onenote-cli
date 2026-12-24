@@ -177,6 +177,14 @@ pub fn local_zone() -> Result<Zone, HandBack> {
     }
 }
 
+/// Today's date in local time, `YYYY-MM-DD` (`todayStamp` in src/export.ts).
+pub fn local_day() -> Result<String, HandBack> {
+    let zone = local_zone()?;
+    let now = Timestamp::now();
+    zone.agreed(now)?;
+    Ok(zone.zone.to_datetime(now).date().to_string())
+}
+
 /// The second a file's modification time falls in, as the runtime's `Date`
 /// for it (`stat().mtime`) has it.
 ///

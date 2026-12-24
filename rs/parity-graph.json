@@ -504,8 +504,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "auth list: a word more",
@@ -527,8 +526,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "notebooks list",
@@ -1276,12 +1274,11 @@
         "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
       ],
       "after": [
-        "sort -u \"<ROOT>/graph.log\"",
+        "cat \"<ROOT>/graph.log\"",
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "yargs's help in another language"
+      ]
     },
     {
       "name": "notebooks list: an error under LANG=de_DE.UTF-8",
@@ -1299,12 +1296,11 @@
         "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
       ],
       "after": [
-        "sort -u \"<ROOT>/graph.log\"",
+        "cat \"<ROOT>/graph.log\"",
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "yargs reads the language from LANG as well; not compared"
+      ]
     },
     {
       "name": "notebooks list: LANG=de_DE.UTF-8",
@@ -1441,8 +1437,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "notebooks list: --json twice",
@@ -1512,8 +1507,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "notebooks get: a number",
@@ -1535,8 +1529,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "ls",
@@ -2066,8 +2059,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "ls: help",
@@ -2088,8 +2080,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "ls: two paths",
@@ -2111,8 +2102,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "notebooks get: an ID",
@@ -2332,8 +2322,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "sections list",
@@ -3121,6 +3110,5618 @@
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
       ],
       "handback": "the TypeScript looks in the files of onenote sync"
+    },
+    {
+      "name": "usage: --help",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: notebooks --help",
+      "args": [
+        "notebooks",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages --help",
+      "args": [
+        "pages",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: read --help",
+      "args": [
+        "read",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: export --help",
+      "args": [
+        "export",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages create --help",
+      "args": [
+        "pages",
+        "create",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: cp --help",
+      "args": [
+        "cp",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: sync --help",
+      "args": [
+        "sync",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: auth logout --help",
+      "args": [
+        "auth",
+        "logout",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: search --help",
+      "args": [
+        "search",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: upgrade --help",
+      "args": [
+        "upgrade",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: -h before the command",
+      "args": [
+        "-h",
+        "pages",
+        "rename"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: help as the last word",
+      "args": [
+        "pages",
+        "append",
+        "help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: help wins over the version",
+      "args": [
+        "read",
+        "-v",
+        "-h"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: --version",
+      "args": [
+        "--version"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: -v after a command",
+      "args": [
+        "pages",
+        "get",
+        "x",
+        "-v"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in be",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "be"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in be",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "be"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in cs",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "cs.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in cs",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "cs.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in de",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "de.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in de",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "de.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in en",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "en"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in en",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "en"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in es",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "es.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in es",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "es.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in fi",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "fi.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in fi",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "fi.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in fr",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "fr"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in fr",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "fr"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in he",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "he.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in he",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "he.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in hi",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "hi.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in hi",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "hi.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in hu",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "hu"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in hu",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "hu"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in id",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "id.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in id",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "id.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in it",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "it.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in it",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "it.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in ja",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "ja"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in ja",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "ja"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing option in ja",
+      "args": [
+        "pages",
+        "create",
+        "-t",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "ja"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a wrong choice in ja",
+      "args": [
+        "export",
+        "a",
+        "b",
+        "--format",
+        "$1 {name} \"pdf\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "ja"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: words too many in ja",
+      "args": [
+        "read",
+        "a",
+        "b",
+        " ",
+        "--foo-bar"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "ja"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in ko",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ko.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in ko",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ko.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in nb",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "nb.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in nb",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "nb.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in nl",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "nl"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in nl",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "nl"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in nn",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "nn.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in nn",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "nn.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in pirate",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "pirate.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in pirate",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "pirate.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing option in pirate",
+      "args": [
+        "pages",
+        "create",
+        "-t",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "pirate.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a wrong choice in pirate",
+      "args": [
+        "export",
+        "a",
+        "b",
+        "--format",
+        "$1 {name} \"pdf\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "pirate.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: words too many in pirate",
+      "args": [
+        "read",
+        "a",
+        "b",
+        " ",
+        "--foo-bar"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "pirate.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in pl",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "pl"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in pl",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "pl"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in pt",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "pt.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in pt",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "pt.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in pt_BR",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "pt_BR.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in pt_BR",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "pt_BR.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing option in pt_BR",
+      "args": [
+        "pages",
+        "create",
+        "-t",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "pt_BR.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a wrong choice in pt_BR",
+      "args": [
+        "export",
+        "a",
+        "b",
+        "--format",
+        "$1 {name} \"pdf\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "pt_BR.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: words too many in pt_BR",
+      "args": [
+        "read",
+        "a",
+        "b",
+        " ",
+        "--foo-bar"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "pt_BR.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in ru",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ru"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in ru",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ru"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing option in ru",
+      "args": [
+        "pages",
+        "create",
+        "-t",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ru"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a wrong choice in ru",
+      "args": [
+        "export",
+        "a",
+        "b",
+        "--format",
+        "$1 {name} \"pdf\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ru"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: words too many in ru",
+      "args": [
+        "read",
+        "a",
+        "b",
+        " ",
+        "--foo-bar"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "ru"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in th",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "th.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in th",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "th.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in tr",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "tr.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in tr",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "tr.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in uk_UA",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "uk_UA"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in uk_UA",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "uk_UA"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in uz",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "uz.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in uz",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_MESSAGES": "uz.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in zh_CN",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "zh_CN.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in zh_CN",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "zh_CN.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: pages update --help in zh_TW",
+      "args": [
+        "pages",
+        "update",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "zh_TW"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing argument in zh_TW",
+      "args": [
+        "cp",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "zh_TW"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a missing option in zh_TW",
+      "args": [
+        "pages",
+        "create",
+        "-t",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "zh_TW"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a wrong choice in zh_TW",
+      "args": [
+        "export",
+        "a",
+        "b",
+        "--format",
+        "$1 {name} \"pdf\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "zh_TW"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: words too many in zh_TW",
+      "args": [
+        "read",
+        "a",
+        "b",
+        " ",
+        "--foo-bar"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANGUAGE": "zh_TW"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a language yargs does not have",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "sv_SE.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: LC_ALL comes before LANG",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "de_DE.UTF-8",
+        "LC_ALL": "fr_FR.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: an empty LC_ALL is passed over",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "de_DE.UTF-8",
+        "LC_ALL": ""
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a language with a slash in it",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "x/de"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "the name becomes part of a file's name"
+    },
+    {
+      "name": "usage: YARGS_DISABLE_WRAP",
+      "args": [
+        "cp",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "YARGS_DISABLE_WRAP": "1"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "yargs then does not wrap its help"
+    },
+    {
+      "name": "usage: FORCE_COLOR=1",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "FORCE_COLOR": "1"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "bun colours an error by it"
+    },
+    {
+      "name": "usage: --no-md",
+      "args": [
+        "pages",
+        "create",
+        "--no-md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "a command line Rust does not read; yargs does"
+    },
+    {
+      "name": "usage: -abc",
+      "args": [
+        "read",
+        "-abc"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "a command line Rust does not read; yargs does"
+    },
+    {
+      "name": "usage: -- before a name that starts with a dash",
+      "args": [
+        "pages",
+        "get",
+        "--",
+        "-x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "a command line Rust does not read; yargs does"
+    },
+    {
+      "name": "usage: --position without insert",
+      "args": [
+        "pages",
+        "update",
+        "x",
+        "-t",
+        "body",
+        "-a",
+        "append",
+        "-c",
+        "y",
+        "-p",
+        "after"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: insert without --position",
+      "args": [
+        "pages",
+        "update",
+        "x",
+        "-t",
+        "#a",
+        "--action=insert",
+        "-c",
+        "y"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: --md for a title",
+      "args": [
+        "pages",
+        "update",
+        "x",
+        "-t",
+        "title",
+        "-a",
+        "replace",
+        "-c",
+        "y",
+        "--md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: an option of another command",
+      "args": [
+        "sections",
+        "list",
+        "--section",
+        "A"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: no command",
+      "args": [],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: an unknown command",
+      "args": [
+        "frobnicate",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a group without its command",
+      "args": [
+        "notebooks"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a .env here that is of no concern",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "files": {
+        ".env": "FOO=bar\n"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "usage: a .env here that sets LANG",
+      "args": [
+        "cp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "files": {
+        ".env": "LANG=de\n"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "bun loads it, and yargs reads LANG"
+    },
+    {
+      "name": "read: a page with everything",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<ROOT>/home/pkg/.onenote/assets\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: a page by its Graph ID",
+      "args": [
+        "read",
+        "1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<ROOT>/home/pkg/.onenote/assets\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: a page by its address",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<ROOT>/home/pkg/.onenote/assets\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: media of every kind, one gone, one busy at first",
+      "args": [
+        "read",
+        "Work/Meetings/Plan (v2)"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<ROOT>/home/pkg/.onenote/assets\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: media that are there already",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice",
+        "mkdir -p \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/assets && node -e 'const { createHash } = require(\"crypto\"); const url = process.argv[1].replace(\"$value\", \"content\"); const hash = createHash(\"sha1\").update(url).digest(\"hex\").slice(0, 10); const id = url.split(\"/\").at(-2); require(\"fs\").writeFileSync(process.argv[2] + \"/\" + (id + \"-\" + hash).replace(/[^a-zA-Z0-9._-]+/g, \"-\") + \".png\", \"mine\")' 'https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-00000000000000000000000000000701!1-00000201-0000-4000-8000-000000000201/$value' \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/assets"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<ROOT>/home/pkg/.onenote/assets\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: ONENOTE_READ_ASSET_DIR below here",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "ONENOTE_READ_ASSET_DIR": "media/./x"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read --html",
+      "args": [
+        "read",
+        "Work/Meetings/Retro",
+        "--html"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read --html: a page by its address",
+      "args": [
+        "read",
+        "--html",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a small page",
+      "args": [
+        "read",
+        "Work/Meetings/Weekly sync"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/weekly.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a section",
+      "args": [
+        "read",
+        "Work/Meetings"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read --html: a section",
+      "args": [
+        "read",
+        "Work/Meetings",
+        "--html"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a section without pages",
+      "args": [
+        "read",
+        "Work/Q&A 'Ideas' list"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a notebook",
+      "args": [
+        "read",
+        "Work"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a notebook by its address",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a section by its address",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2F%29"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a media file by its address",
+      "args": [
+        "read",
+        "https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-00000000000000000000000000000702!1-00000201-0000-4000-8000-000000000201/$value"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<ROOT>/home/pkg/.onenote/assets\""
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: a media file that is gone",
+      "args": [
+        "read",
+        "https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-00000000000000000000000000000703!1-00000201-0000-4000-8000-000000000201/$value"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": {
+        "win32": "media are left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "read: no such page",
+      "args": [
+        "read",
+        "Work/Meetings/Nope"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: an address of nothing",
+      "args": [
+        "read",
+        "https://h.example/x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: an ID that is no page",
+      "args": [
+        "read",
+        "1-0123456789abcdef"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: an empty page",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/empty-page.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read --html: an empty page",
+      "args": [
+        "read",
+        "Work/Meetings/Retro",
+        "--html"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/empty-page.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: 403 for the page",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/page-403.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: 429, then the page",
+      "args": [
+        "read",
+        "Work/Meetings/Weekly sync"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/page-429.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a letter that is longer when small",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/dotted-i.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "the TypeScript looks for tables by place in the text made small"
+    },
+    {
+      "name": "read: a link that cannot be decoded",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/bad-link.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "decodeURIComponent throws"
+    },
+    {
+      "name": "read: an address with the page's Graph ID",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdpartid=%7B00000401-0000-4000-8000-000000000401%7D%7B7%7D&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/by-id.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: an address with the page's Graph ID, without its title",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdpartid=%7B00000401-0000-4000-8000-000000000401%7D%7B7%7D&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/by-id-untitled.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: an address with the section's Graph ID",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/by-id.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: an address with a Graph ID that is not found, then by name",
+      "args": [
+        "read",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a section on OneDrive",
+      "args": [
+        "read",
+        "https://onedrive.live.com/edit.aspx?resid=1&sourcedoc=%7B00000201-0000-4000-8000-000000000201%7D&file=Meetings.one"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/live.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a page on OneDrive",
+      "args": [
+        "read",
+        "https://onedrive.live.com/edit.aspx?resid=1&sourcedoc=%7B00000201-0000-4000-8000-000000000201%7D&file=Meetings.one&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/live.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: a section on OneDrive that is gone",
+      "args": [
+        "read",
+        "https://onedrive.live.com/edit.aspx?resid=1&sourcedoc=%7B00000201-0000-4000-8000-000000000201%7D&file=Meetings.one"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: links to other pages",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/links.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "read: links to pages in the search index",
+      "args": [
+        "read",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/links.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice",
+        "bun \"<REPO>/rs/parity/make-db.ts\" \"<REPO>/rs/parity/graph/index.json\" --wal empty"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": {
+        "win32": "SQLite is not compiled in there"
+      }
+    },
+    {
+      "name": "pages content",
+      "args": [
+        "pages",
+        "content",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages content: an ID",
+      "args": [
+        "pages",
+        "content",
+        "1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages content: no such page",
+      "args": [
+        "pages",
+        "content",
+        "Work/Meetings/Nope"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages content: in quotes after =",
+      "args": [
+        "sections",
+        "list",
+        "--notebook='Work'"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages content: two pairs of quotes after =",
+      "args": [
+        "sections",
+        "list",
+        "--notebook=\"'Work'\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "export: a page to a .md file",
+      "args": [
+        "export",
+        "Work/Meetings/Retro",
+        "out/retro.md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a page to a .html file",
+      "args": [
+        "export",
+        "Work/Meetings/Retro",
+        "retro.HTML"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a page to a directory",
+      "args": [
+        "export",
+        "Work/Meetings/Plan (v2)",
+        "./out/../here"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a page as HTML to a directory",
+      "args": [
+        "export",
+        "1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201",
+        "d",
+        "--format",
+        "html"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: --format before the file's ending, and --assets-dir",
+      "args": [
+        "export",
+        "Work/Meetings/Retro",
+        "x.html",
+        "--format=md",
+        "--assets-dir",
+        "../cwd/m"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a page by its address",
+      "args": [
+        "export",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdpartid=%7B00000401-0000-4000-8000-000000000401%7D%7B7%7D&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D",
+        "x.md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/by-id.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a page by its address, whose title is not to be had",
+      "args": [
+        "export",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdpartid=%7B00000401-0000-4000-8000-000000000401%7D%7B7%7D&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/by-id-untitled.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section by its address",
+      "args": [
+        "export",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000501-0000-4000-8000-000000000501%7D&file=Meetings.one&wdsectionfileid=%7B00000201-0000-4000-8000-000000000201%7D",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/by-id-export.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, its pages on two answers",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/two-answers.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, titles that are no file names",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s",
+        "--format",
+        "html"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/odd-titles.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section without pages",
+      "args": [
+        "export",
+        "Work/Q&A 'Ideas' list",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/no-pages.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, one page of which fails",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/page-fails.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": "what is written by then depends on which request was faster"
+    },
+    {
+      "name": "export: a notebook",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-export.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": "notebooks and section groups are not ported"
+    },
+    {
+      "name": "export: no such page",
+      "args": [
+        "export",
+        "Work/Meetings/Nope",
+        "x.md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: an address of nothing",
+      "args": [
+        "export",
+        "https://h.example/x",
+        "x.md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: [date] in the path",
+      "args": [
+        "export",
+        "Work/Meetings/Retro",
+        "[DATE]/x.md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      },
+      "normalize": [
+        [
+          "\\d{4}-\\d\\d-\\d\\d(?=/)",
+          "<TODAY>"
+        ]
+      ]
+    },
+    {
+      "name": "notebooks create",
+      "args": [
+        "notebooks",
+        "create",
+        "New \"one\" \\ ü😀"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: 409",
+      "args": [
+        "notebooks",
+        "create",
+        "Work"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-409.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: 500 is not asked again",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-500-is-not-asked-again.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: the 5000-item code does not go back",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-the-5000-item-code-does-not-go-back.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: 503",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-503.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: 429, then created",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-429-then-created.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: 429 six times",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-429-six-times.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: the connection is dropped",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-the-connection-is-dropped.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: the answer is cut off",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-the-answer-is-cut-off.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer without a body",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-without-a-body.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an empty answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-empty-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a web page for an answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-web-page-for-an-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a word for an answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-word-for-an-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: null for an answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-null-for-an-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: values that are no text",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-values-that-are-no-text.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: nothing in the answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-nothing-in-the-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: half a character in the answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-half-a-character-in-the-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an error of another shape",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-error-of-another-shape.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: in Japanese, 403",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-in-japanese-403.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LANG": "ja_JP.UTF-8"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a language that is not read here",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "LC_ALL": "x/y"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "whether an error can be printed is settled first"
+    },
+    {
+      "name": "notebooks create: FORCE_COLOR=0",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "FORCE_COLOR": "0"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "whether an error can be printed is settled first"
+    },
+    {
+      "name": "notebooks create: without a client id",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config-placeholder"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": {
+        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
+      }
+    },
+    {
+      "name": "notebooks rename: on SharePoint, its folder",
+      "args": [
+        "notebooks",
+        "rename",
+        "Work",
+        "Work 2"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-rename-on-sharepoint-its-folder.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks rename: a folder that is not there",
+      "args": [
+        "notebooks",
+        "rename",
+        "Team Notes",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-rename-a-folder-that-is-not-there.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks rename: a folder without an ID",
+      "args": [
+        "notebooks",
+        "rename",
+        "Work",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-rename-a-folder-without-an-id.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks rename: 423",
+      "args": [
+        "notebooks",
+        "rename",
+        "Work",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-rename-423.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks rename: an ID",
+      "args": [
+        "notebooks",
+        "rename",
+        "1-00000104-0000-4000-8000-000000000104",
+        "Pad"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-rename-an-id.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks rename: no such notebook",
+      "args": [
+        "notebooks",
+        "rename",
+        "Nope",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "sections create",
+      "args": [
+        "sections",
+        "create",
+        "-n",
+        "Work",
+        "--name",
+        "New"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sections-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "sections create: a notebook's ID, quoted after =",
+      "args": [
+        "sections",
+        "create",
+        "--notebook=\"1-00000104-0000-4000-8000-000000000104\"",
+        "--name='a b'"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sections-create-a-notebook-s-id-quoted-after.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "sections create: no such notebook",
+      "args": [
+        "sections",
+        "create",
+        "-n",
+        "Nope",
+        "--name",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "sections rename",
+      "args": [
+        "sections",
+        "rename",
+        "Work/Meetings",
+        "Talks"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sections-rename.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "sections rename: null for an answer",
+      "args": [
+        "sections",
+        "rename",
+        "1-00000201-0000-4000-8000-000000000201",
+        "Talks"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sections-rename-null-for-an-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create",
+      "args": [
+        "pages",
+        "create",
+        "-s",
+        "Work/Meetings",
+        "-t",
+        "T & <b>",
+        "-b",
+        "<p>x</p>\n<p>ü</p>"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: without a body",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: a body of blanks",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--body",
+        " \n ",
+        "--md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body",
+        "# Title *a*\r\n\r\npara `co<de>` **b** __c__ *d* _e_ [l](https://h.example/?a=1&b=2)\nnext | line\n\n- one\n* two `x`\n+ three\n1. first\n2. second\n\n> quote *q*\n>none\n***\n- - -\n```ts-x\nconst a = \"<b>\";\n\n  x\n```\n####### seven\n###### six\n```\nopen `end`\n  tail"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 1",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=a*b*c *d*e* f* _g_h_ (_i_) **j*k** `l``m`"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 2",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=😀*x*😀 ä_y_ ä*z*ä [a](b) [c](https://d e) [ü](http://ü)"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 3",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=```\nx\n```y\n```\nz\n```"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 4",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=1) no\n-no\n--- -\n#no\n#  yes no\n - nbsp"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 5",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=\\*a\\* & &amp;"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 6",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=***a*** ___b___ ****"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: --md, text 7",
+      "args": [
+        "pages",
+        "create",
+        "--section",
+        "Work/Meetings",
+        "--title",
+        "T",
+        "--md",
+        "--body=- a\n\n- b\n1. c\ntext\n- d"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-create.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages create: a notebook is no section",
+      "args": [
+        "pages",
+        "create",
+        "-s",
+        "Work",
+        "-t",
+        "T"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "-c",
+        "<p>\"more\"</p>"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append: --md",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "--md",
+        "--content=- a\n- b"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append: a text that starts with a dash",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "--md",
+        "-c",
+        "- a\n- b"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "yargs takes it for an option, and appends nothing"
+    },
+    {
+      "name": "pages append: nothing",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "-c",
+        ""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append: 400",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append-400.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append: the connection is dropped",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append-the-connection-is-dropped.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append: an ID",
+      "args": [
+        "pages",
+        "append",
+        "1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append-an-id.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages rename",
+      "args": [
+        "pages",
+        "rename",
+        "Work/Meetings/Retro",
+        "New %s \"title\""
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages rename: by the page's address",
+      "args": [
+        "pages",
+        "rename",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages update: append to an element",
+      "args": [
+        "pages",
+        "update",
+        "Work/Meetings/Retro",
+        "-t",
+        "#p:{1}",
+        "-a",
+        "append",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages update: insert before",
+      "args": [
+        "pages",
+        "update",
+        "Work/Meetings/Retro",
+        "--target=#p",
+        "--action=insert",
+        "--position=before",
+        "--content=**x**",
+        "--md"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages update: replace without --sha is a dry run",
+      "args": [
+        "pages",
+        "update",
+        "Work/Meetings/Retro",
+        "-t",
+        "body",
+        "-a",
+        "replace",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages update: replace with the page's sha",
+      "args": [
+        "pages",
+        "update",
+        "Work/Meetings/Retro",
+        "-t",
+        "body",
+        "-a",
+        "replace",
+        "-c",
+        "x",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages update: replace with another sha",
+      "args": [
+        "pages",
+        "update",
+        "Work/Meetings/Retro",
+        "-t",
+        "body",
+        "-a",
+        "replace",
+        "-c",
+        "x",
+        "--sha",
+        "0000"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages update: replace with an empty --sha",
+      "args": [
+        "pages",
+        "update",
+        "Work/Meetings/Retro",
+        "-t",
+        "body",
+        "-a",
+        "replace",
+        "-c",
+        "x",
+        "--sha="
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: a dry run without --sha",
+      "args": [
+        "rm",
+        "Work/Meetings/Retro"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: with the page's sha",
+      "args": [
+        "rm",
+        "Work/Meetings/Retro",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "delete: with another sha",
+      "args": [
+        "delete",
+        "Work/Meetings/Retro",
+        "--sha",
+        "beef"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages delete: with the page's sha",
+      "args": [
+        "pages",
+        "delete",
+        "Work/Meetings/Retro",
+        "--sha=c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages delete: a page by its address",
+      "args": [
+        "pages",
+        "delete",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: a section is no page",
+      "args": [
+        "rm",
+        "Work/Meetings",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: no such page",
+      "args": [
+        "rm",
+        "Work/Meetings/Nope",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-dry-run-without-sha.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: 404 for the change",
+      "args": [
+        "rm",
+        "Work/Meetings/Retro",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-404-for-the-change.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: the connection is dropped (bun sends the DELETE twice, the binary once)",
+      "args": [
+        "rm",
+        "Work/Meetings/Retro",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-the-connection-is-dropped-bun-sends-the-delete-twice-the-binary-once.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rm: the page changes between the two looks at it",
+      "args": [
+        "rm",
+        "Work/Meetings/Retro",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-the-page-changes-between-the-two-looks-at-it.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rename: a notebook",
+      "args": [
+        "rename",
+        "Work",
+        "Work 2"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-rename-on-sharepoint-its-folder.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rename: a section",
+      "args": [
+        "rename",
+        "Work/Meetings",
+        "Talks"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sections-rename.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rename: a page",
+      "args": [
+        "rename",
+        "Work/Meetings/Retro/",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rename: an ID",
+      "args": [
+        "rename",
+        "0-1234567890abcdef",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rename: an address",
+      "args": [
+        "rename",
+        "https://h.example/",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "rename: a section, null for an answer",
+      "args": [
+        "rename",
+        "Work/Meetings",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rename-a-section-null-for-an-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: it fails",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-it-fails.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: completed, and no word of where",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-completed-and-no-word-of-where.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: Graph does not say where to ask",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-graph-does-not-say-where-to-ask.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: the state cannot be read",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-the-state-cannot-be-read.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: 400",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-400.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: between two places",
+      "args": [
+        "cp",
+        "1-00000201-0000-4000-8000-000000000201",
+        "Work"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: no such notebook",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Nope"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
     }
   ]
 }

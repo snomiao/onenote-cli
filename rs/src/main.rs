@@ -7,13 +7,22 @@
 
 mod js_fallback;
 mod runtime;
-// The read-only commands that ask Microsoft Graph, and what they need.
+// The commands that ask Microsoft Graph, and what they need.
+mod args;
 mod auth;
 mod commands;
+mod console;
+mod export;
 mod graph;
+mod help;
 mod json;
 mod jsurl;
+mod markdown;
+mod paths;
+mod read;
 mod refs;
+mod regex;
+mod render;
 // Update notices and `onenote upgrade` (README "Updates"). Unused here: its
 // `poll` and the `version_on_disk` it reads, for long-running processes,
 // which onenote has none of, and `TEMPLATE`, which names the template version
@@ -98,6 +107,17 @@ fn loadable(_package_root: &std::path::Path) -> bool {
     true
 }
 
+/// Whether search.rs reads the command line; the rest is for args.rs.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn searchable(args: &[String]) -> bool {
+    search::parse_args(args).is_some()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn searchable(_args: &[String]) -> bool {
+    false
+}
+
 /// `onenote search <query>`: what it prints, or `HandBack`.
 ///
 /// On Linux and macOS. The last line of a search carries a local time
@@ -147,18 +167,15 @@ fn answer(command: impl FnOnce() -> Result<String, HandBack>, updates: Option<up
     }
 }
 
-/// `answer` for a command that may also fail the way the TypeScript does:
-/// stdout, stderr and the exit code, worked out before any of it is printed.
-fn reply(command: impl FnOnce() -> Result<commands::Output, HandBack>, updates: Option<update_check::Updates>) {
-    if let Some(output) = js_fallback::attempt(command) {
-        let mut stdout = std::io::stdout().lock();
-        let _ = stdout.write_all(output.stdout.as_bytes()).and_then(|()| stdout.flush());
-        let mut stderr = std::io::stderr().lock();
-        let _ = stderr.write_all(output.stderr.as_bytes()).and_then(|()| stderr.flush());
+/// `answer` for a command that may also fail the way the TypeScript does,
+/// with its output on both streams and the exit code.
+fn reply(command: impl FnOnce() -> Result<(console::Console, i32), HandBack>, updates: Option<update_check::Updates>) {
+    if let Some((mut console, code)) = js_fallback::attempt(command) {
+        console.flush();
         if let Some(updates) = updates {
             updates.finish();
         }
-        std::process::exit(output.code);
+        std::process::exit(code);
     }
 }
 
@@ -209,18 +226,21 @@ fn main() {
         match args.first().map(String::as_str) {
             // updates.mjs, with node or bun: what the JavaScript's `upgrade` runs.
             Some("upgrade") if upgrade_args(&args[1..]) => std::process::exit(update_check::upgrade(&config, &args[1..])),
-            Some("search") => answer(|| search(&args[1..]), updates),
-            // Exactly `auth setup`; with anything more it is yargs's.
-            Some("auth") if args[1..] == ["setup"] => answer(auth_setup, updates),
-            // The read-only commands (rs/src/commands.rs), in the spellings
-            // it takes.
-            Some("ls" | "list" | "notebooks" | "sections" | "section-groups" | "pages" | "auth") => {
-                if let Some(command) = commands::parse(args) {
-                    reply(|| commands::run(&command, &machine()?), updates);
-                }
-            }
-            _ => {}
+            Some("search") if searchable(&args[1..]) => answer(|| search(&args[1..]), updates),
+            _ => match args::read(args) {
+                args::Line::Help(id) => reply(|| commands::show_help(id, &machine()?), updates),
+                args::Line::Version => reply(|| commands::show_version(&machine()?), updates),
+                args::Line::Wrong(id, wrong) => reply(|| commands::refuse(id, &wrong, &machine()?), updates),
+                args::Line::Run("auth setup", _) => answer(auth_setup, updates),
+                args::Line::Run(id, values) => reply(|| commands::run(id, &values, &machine()?), updates),
+                args::Line::Yargs => {}
+            },
         }
+    }
+    // The JavaScript would make the change a second time. Nothing gets here
+    // after one (`js_fallback::attempt` sees to it); this is the last guard.
+    if graph::changed() {
+        std::process::exit(101);
     }
     js_fallback::run(JS_ENTRY)
 }

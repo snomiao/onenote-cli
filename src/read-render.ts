@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { getAccessToken } from "./auth";
+import { graphAddress } from "./graph-base";
 
 const PKG_ROOT = dirname(import.meta.dir);
 const READ_ASSET_DIR = process.env.ONENOTE_READ_ASSET_DIR
@@ -200,7 +201,7 @@ function sniffMediaType(buf: Buffer): string | undefined {
 
 async function fetchAuthed(resourceUrl: string): Promise<Response> {
   const token = await getAccessToken();
-  const url = normalizeOneNoteResourceUrl(resourceUrl);
+  const url = graphAddress(normalizeOneNoteResourceUrl(resourceUrl));
   const doFetch = () => fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   let res = await doFetch();
   // Retry on throttling/transient errors with Retry-After / exponential backoff,

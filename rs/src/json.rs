@@ -166,6 +166,15 @@ impl Json {
         }
     }
 
+    /// `String(value)`, for a list or an object as well.
+    pub fn to_text(&self) -> String {
+        match self {
+            Json::Arr(items) => items.iter().map(|item| if matches!(item, Json::Null) { String::new() } else { item.to_text() }).collect::<Vec<_>>().join(","),
+            Json::Obj(_) => "[object Object]".to_string(),
+            plain => plain.to_js_string().unwrap_or_default(),
+        }
+    }
+
     /// `JSON.stringify(value)`
     pub fn compact(&self) -> String {
         let mut out = String::new();
@@ -392,7 +401,18 @@ const MAX_DEPTH: usize = 256;
 
 /// `JSON.parse(text)`
 pub fn parse(text: &str) -> Result<Json, ParseError> {
-    let mut parser = Parser { bytes: text.as_bytes(), text, at: 0 };
+    parse_with(text, false)
+}
+
+/// `JSON.parse(text)` for an answer that has to be read here whatever is in
+/// it: half a surrogate pair becomes U+FFFD, as it would when printed, and a
+/// `__proto__` is left out.
+pub fn parse_any(text: &str) -> Result<Json, ParseError> {
+    parse_with(text, true)
+}
+
+fn parse_with(text: &str, any: bool) -> Result<Json, ParseError> {
+    let mut parser = Parser { bytes: text.as_bytes(), text, at: 0, any };
     parser.whitespace();
     let value = parser.value(0)?;
     parser.whitespace();
@@ -406,6 +426,8 @@ struct Parser<'a> {
     bytes: &'a [u8],
     text: &'a str,
     at: usize,
+    /// See `parse_any`.
+    any: bool,
 }
 
 impl Parser<'_> {
@@ -456,10 +478,11 @@ impl Parser<'_> {
                     let value = self.value(depth + 1)?;
                     // `__proto__` is an ordinary key to JSON.parse, but not to
                     // the code that reads the object afterwards.
-                    if key == "__proto__" {
+                    if key != "__proto__" {
+                        object.set(&key, value);
+                    } else if !self.any {
                         return Err(ParseError::Unsupported);
                     }
-                    object.set(&key, value);
                     self.whitespace();
                     match self.peek() {
                         Some(b',') => self.at += 1,
@@ -550,6 +573,12 @@ impl Parser<'_> {
         Ok(value)
     }
 
+    /// Whether `\udc00` to `\udfff` comes next.
+    fn low_surrogate_next(&self) -> bool {
+        let next = &self.bytes[self.at..];
+        next.len() >= 6 && next.starts_with(b"\\u") && matches!(next[2], b'd' | b'D') && matches!(next[3], b'c'..=b'f' | b'C'..=b'F') && next[4..6].iter().all(u8::is_ascii_hexdigit)
+    }
+
     fn string(&mut self) -> Result<String, ParseError> {
         self.at += 1; // the opening quote
         let mut out = String::new();
@@ -580,6 +609,8 @@ impl Parser<'_> {
                         b'u' => {
                             let unit = self.hex4()?;
                             match unit {
+                                0xd800..=0xdbff if self.any && !self.low_surrogate_next() => out.push('\u{fffd}'),
+                                0xdc00..=0xdfff if self.any => out.push('\u{fffd}'),
                                 0xd800..=0xdbff => {
                                     // A pair only if a low surrogate escape follows directly.
                                     if !self.bytes[self.at..].starts_with(b"\\u") {

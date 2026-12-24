@@ -1,0 +1,19 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 409,
+      "json": {
+        "error": {
+          "code": "20117",
+          "message": "An item with this name already exists in this location.",
+          "innerError": {
+            "date": "2026-03-08T09:05:07",
+            "request-id": "00000999-0000-4000-8000-000000000999",
+            "client-request-id": "00000998-0000-4000-8000-000000000998"
+          }
+        }
+      }
+    }
+  ]
+}

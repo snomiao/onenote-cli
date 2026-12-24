@@ -19,7 +19,8 @@
 #   --handback check  the runner points the variable at its stand-in package,
 #                     one for all cases, whose src/index.ts only reports that
 #                     it was reached: that is left alone, and what an earlier
-#                     case put beside it is removed.
+#                     case put beside it is removed. It gets node_modules as
+#                     well: `--version` looks for yargs there.
 set -eu
 # Without starting a program where that can be done: on Windows every
 # program Git Bash starts costs a tenth of a second, and every case runs
@@ -39,6 +40,8 @@ if [ -f "$root/package.json" ]; then
 else
   mkdir -p "$root"
   cp -R "$repo/src" "$repo/package.json" "$repo/updates.mjs" "$root/"
+fi
+if [ ! -e "$root/node_modules" ]; then
   case "${OSTYPE:-}" in
     msys* | cygwin*)
       # Git Bash. node makes the junction: cmd's mklink would need the

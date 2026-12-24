@@ -1,0 +1,10 @@
+{
+  "extends": "reads",
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/sections/1-00000204-0000-4000-8000-000000000204/pages?$select=id,title,links&$top=100&$orderby=order": [
+    {
+      "json": {
+        "value": []
+      }
+    }
+  ]
+}
