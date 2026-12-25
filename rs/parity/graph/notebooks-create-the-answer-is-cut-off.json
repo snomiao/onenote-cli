@@ -1,0 +1,13 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 201,
+      "json": {
+        "id": "1-new",
+        "displayName": "a longer name than that"
+      },
+      "cut": true
+    }
+  ]
+}

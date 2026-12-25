@@ -1,0 +1,19 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 302,
+      "headers": {
+        "location": "/v1.0/moved"
+      }
+    }
+  ],
+  "GET /v1.0/moved": [
+    {
+      "json": {
+        "id": "1-new",
+        "displayName": "x"
+      }
+    }
+  ]
+}

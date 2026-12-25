@@ -1,0 +1,9 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 200,
+      "body": "null"
+    }
+  ]
+}

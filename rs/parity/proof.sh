@@ -21,12 +21,14 @@
 #   handback  the binary alone against a stand-in package, which fails unless
 #             exactly the cases marked "handback" for this system reach the
 #             JavaScript; then the same on a pseudo-terminal
-#   graph     the commands that read from Microsoft Graph, TypeScript against
+#   graph     the commands that talk to Microsoft Graph, those that change
+#             something among them, and what yargs answers: TypeScript against
 #             the binary, both talking to a stand-in for Graph on 127.0.0.1
 #             with a made-up sign-in (rs/parity-graph.gen.mjs,
-#             rs/parity/graph.mjs); nothing reaches Microsoft
+#             rs/parity/graph.mjs), which writes down every request; nothing
+#             reaches Microsoft
 #   graph-terminal
-#             the same on a pseudo-terminal (rs/parity-graph-terminal.json)
+#             the same on a pseudo-terminal
 #   graph-handback
 #             the binary alone for those, against the stand-in package, on
 #             pipes and on a pseudo-terminal, and for the cases in which the
@@ -36,7 +38,9 @@
 #             compares every time zone the binary reads with the runtime's
 #             own time zone database, for 1970 to 2099 (rs/src/time.rs), and
 #             the one that holds the binary's lower case of every code point
-#             against the runtime's (rs/src/js.rs). This one builds the crate
+#             against the runtime's (rs/src/js.rs), and one that reads twenty
+#             thousand made-up command lines as the TypeScript's own yargs
+#             does (rs/src/args.rs). This one builds the crate
 #             again, from the same sources and Cargo.lock, with the toolchain
 #             at hand; it does not run the binary named above.
 #
@@ -117,7 +121,7 @@ graph_handback() {
     node "$runner" --cases "$cases" --rs "$graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts || code=1
   done
   if [ "$terminal" = yes ]; then
-    for cases in rs/parity-graph-terminal.json rs/parity-graph-handback.json; do
+    for cases in rs/parity-graph.json rs/parity-graph-handback.json; do
       node "$runner" --cases "$cases" --rs "python3 rs/parity/terminal.py $graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts || code=1
     done
   fi
@@ -156,7 +160,7 @@ for name in $runs; do
     handback[0-9]) start "$name" lane "${name#handback}" 2 --rs "$binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts ;;
     graph) start graph node "$runner" --cases rs/parity-graph.json --ts "$graph $ts" --rs "$graph $binary" ;;
     graph[0-9]) start "$name" graph_lane "${name#graph}" 2 --ts "$graph $ts" --rs "$graph $binary" ;;
-    graph-terminal) start graph-terminal node "$runner" --cases rs/parity-graph-terminal.json --ts "python3 rs/parity/terminal.py $graph $ts" --rs "python3 rs/parity/terminal.py $graph $binary" ;;
+    graph-terminal) start graph-terminal node "$runner" --cases rs/parity-graph.json --ts "python3 rs/parity/terminal.py $graph $ts" --rs "python3 rs/parity/terminal.py $graph $binary" ;;
     graph-handback) start graph-handback graph_handback ;;
     zones | unit) start "$name" cargo test --locked --manifest-path rs/Cargo.toml -- --nocapture ;;
   esac

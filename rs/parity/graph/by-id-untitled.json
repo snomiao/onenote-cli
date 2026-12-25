@@ -1,0 +1,101 @@
+{
+  "extends": "reads",
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/sections/1-00000201-0000-4000-8000-000000000201/pages?$select=id,title&$top=100": [
+    {
+      "json": {
+        "value": [
+          {
+            "id": "1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201",
+            "title": "Retro",
+            "createdDateTime": "2026-01-05T08:00:00Z",
+            "lastModifiedDateTime": "2026-03-03T09:15:00Z",
+            "contentUrl": "https://graph.microsoft.com/v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201/content",
+            "level": 0,
+            "order": 5,
+            "links": {
+              "oneNoteClientUrl": {
+                "href": "onenote:https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one#Retro&section-id={00000201-0000-4000-8000-000000000201}&page-id={00000401-0000-4000-8000-000000000401}&end"
+              },
+              "oneNoteWebUrl": {
+                "href": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29"
+              }
+            }
+          },
+          {
+            "id": "1-00000000000000000000000000000402!1-00000201-0000-4000-8000-000000000201",
+            "title": "Weekly sync",
+            "createdDateTime": "2026-01-05T08:00:00Z",
+            "lastModifiedDateTime": "2026-03-04T07:00:00Z",
+            "contentUrl": "https://graph.microsoft.com/v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000402!1-00000201-0000-4000-8000-000000000201/content",
+            "level": 0,
+            "order": 6,
+            "links": {
+              "oneNoteClientUrl": {
+                "href": "onenote:https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one#Weekly%20sync&section-id={00000201-0000-4000-8000-000000000201}&page-id={00000402-0000-4000-8000-000000000402}&end"
+              },
+              "oneNoteWebUrl": {
+                "href": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FWeekly%20sync%7C00000402-0000-4000-8000-000000000402%2F%29"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000401000040008000000000000401!7-00000201-0000-4000-8000-000000000201/content": [
+    {
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "body": "<p>by id</p>"
+    }
+  ],
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000401000040008000000000000401!7-00000201-0000-4000-8000-000000000201?$select=id,title,links": [
+    {
+      "status": 500,
+      "json": {
+        "error": {
+          "code": "x",
+          "message": "no",
+          "innerError": {
+            "date": "2026-03-08T09:05:07",
+            "request-id": "00000999-0000-4000-8000-000000000999",
+            "client-request-id": "00000998-0000-4000-8000-000000000998"
+          }
+        }
+      }
+    }
+  ],
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/sections/1-00000201-0000-4000-8000-000000000201?$select=displayName": [
+    {
+      "json": {
+        "displayName": "Meetings"
+      }
+    }
+  ],
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/sections/1-00000201-0000-4000-8000-000000000201/pages?$select=id,title,links&$top=100&$orderby=order": [
+    {
+      "json": {
+        "value": [
+          {
+            "id": "1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201",
+            "title": "Retro",
+            "createdDateTime": "2026-01-05T08:00:00Z",
+            "lastModifiedDateTime": "2026-03-03T09:15:00Z",
+            "contentUrl": "https://graph.microsoft.com/v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201/content",
+            "level": 0,
+            "order": 5,
+            "links": {
+              "oneNoteClientUrl": {
+                "href": "onenote:https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one#Retro&section-id={00000201-0000-4000-8000-000000000201}&page-id={00000401-0000-4000-8000-000000000401}&end"
+              },
+              "oneNoteWebUrl": {
+                "href": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FRetro%7C00000401-0000-4000-8000-000000000401%2F%29"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

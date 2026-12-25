@@ -1,0 +1,12 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 503,
+      "headers": {
+        "retry-after": "1"
+      },
+      "body": ""
+    }
+  ]
+}

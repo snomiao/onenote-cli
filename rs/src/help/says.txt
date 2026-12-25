@@ -1,0 +1,189 @@
+en	not-enough-0	Not enough non-option arguments: got {got}, need at least {need}
+en	not-enough-1	Not enough non-option arguments: got {got}, need at least {need}
+en	missing-1	Missing required argument: {names}
+en	missing-2	Missing required arguments: {names}
+en	unknown-1	Unknown argument: {names}
+en	unknown-2	Unknown arguments: {names}
+en	choices	Invalid values:\n  Argument: {name}, Given: {given}, Choices: {choices}
+be	not-enough-0	Недастаткова неапцыйных аргументаў: ёсць {got}, трэба як мінімум {need}
+be	not-enough-1	Недастаткова неапцыйных аргументаў: ёсць {got}, трэба як мінімум {need}
+be	missing-1	Не хапае неабходнага аргументу: {names}
+be	missing-2	Не хапае неабходных аргументаў: {names}
+be	unknown-1	Невядомы аргумент: {names}
+be	unknown-2	Невядомыя аргументы: {names}
+be	choices	Несапраўдныя значэння:\n  Аргумент: {name}, Дадзенае значэнне: {given}, Магчымасці: {choices}
+cs	not-enough-0	Nedostatek argumentů: zadáno {got}, je potřeba alespoň {need}
+cs	not-enough-1	Nedostatek argumentů: zadáno {got}, je potřeba alespoň {need}
+cs	missing-1	Chybí požadovaný argument: {names}
+cs	missing-2	Chybí požadované argumenty: {names}
+cs	unknown-1	Neznámý argument: {names}
+cs	unknown-2	Neznámé argumenty: {names}
+cs	choices	Neplatné hodnoty:\n  Argument: {name}, Zadáno: {given}, Možnosti: {choices}
+de	not-enough-0	Nicht genügend Argumente ohne Optionen: {got} vorhanden, mindestens {need} benötigt
+de	not-enough-1	Nicht genügend Argumente ohne Optionen: {got} vorhanden, mindestens {need} benötigt
+de	missing-1	Fehlendes Argument: {names}
+de	missing-2	Fehlende Argumente: {names}
+de	unknown-1	Unbekanntes Argument: {names}
+de	unknown-2	Unbekannte Argumente: {names}
+de	choices	Unzulässige Werte:\n  Argument: {name}, Gegeben: {given}, Möglichkeiten: {choices}
+es	not-enough-0	Hacen falta argumentos no-opcionales: Número recibido {got}, necesita por lo menos {need}
+es	not-enough-1	Hacen falta argumentos no-opcionales: Número recibido {got}, necesita por lo menos {need}
+es	missing-1	Falta argumento requerido: {names}
+es	missing-2	Faltan argumentos requeridos: {names}
+es	unknown-1	Argumento desconocido: {names}
+es	unknown-2	Argumentos desconocidos: {names}
+es	choices	Valores inválidos:\n  Argumento: {name}, Recibido: {given}, Seleccionados: {choices}
+fi	not-enough-0	Liian vähän argumentteja, jotka eivät ole valintoja: annettu {got}, vaaditaan vähintään {need}
+fi	not-enough-1	Liian vähän argumentteja, jotka eivät ole valintoja: annettu {got}, vaaditaan vähintään {need}
+fi	missing-1	Pakollinen argumentti puuttuu: {names}
+fi	missing-2	Pakollisia argumentteja puuttuu: {names}
+fi	unknown-1	Tuntematon argumentti: {names}
+fi	unknown-2	Tuntemattomia argumentteja: {names}
+fi	choices	Virheelliset arvot:\n  Argumentti: {name}, Annettu: {given}, Vaihtoehdot: {choices}
+fr	not-enough-0	Pas assez d'arguments (hors options) : reçus {got}, besoin d'au moins {need}
+fr	not-enough-1	Pas assez d'arguments (hors options) : reçu {got}, besoin d'au moins {need}
+fr	missing-1	Argument requis manquant : {names}
+fr	missing-2	Arguments requis manquants : {names}
+fr	unknown-1	Argument inconnu : {names}
+fr	unknown-2	Arguments inconnus : {names}
+fr	choices	Valeurs invalides :\n  Argument : {name}, donné : {given}, choix : {choices}
+hi	not-enough-0	पर्याप्त गैर-विकल्प तर्क प्राप्त नहीं: {got} प्राप्त, कम से कम {need} की आवश्यकता है
+hi	not-enough-1	पर्याप्त गैर-विकल्प तर्क प्राप्त नहीं: {got} प्राप्त, कम से कम {need} की आवश्यकता है
+hi	missing-1	आवश्यक तर्क गुम हैं: {names}
+hi	missing-2	आवश्यक तर्क गुम हैं: {names}
+hi	unknown-1	अज्ञात तर्क प्राप्त: {names}
+hi	unknown-2	अज्ञात तर्क प्राप्त: {names}
+hi	choices	अमान्य मूल्य:\n  तर्क: {name}, प्राप्त: {given}, विकल्प: {choices}
+hu	not-enough-0	Nincs elég nem opcionális argumentum: {got} van, legalább {need} kell
+hu	not-enough-1	Nincs elég nem opcionális argumentum: {got} van, legalább {need} kell
+hu	missing-1	Hiányzó kötelező argumentum: {names}
+hu	missing-2	Hiányzó kötelező argumentumok: {names}
+hu	unknown-1	Ismeretlen argumentum: {names}
+hu	unknown-2	Ismeretlen argumentumok: {names}
+hu	choices	Érvénytelen érték:\n  Argumentum: {name}, Megadott: {given}, Lehetőségek: {choices}
+id	not-enough-0	Argumen wajib kurang: hanya {got}, minimal {need}
+id	not-enough-1	Argumen wajib kurang: hanya {got}, minimal {need}
+id	missing-1	Kurang argumen wajib: {names}
+id	missing-2	Kurang argumen wajib: {names}
+id	unknown-1	Argumen tak diketahui: {names}
+id	unknown-2	Argumen tak diketahui: {names}
+id	choices	Nilai-nilai tidak valid:\n  Argumen: {name}, Diberikan: {given}, Pilihan: {choices}
+it	not-enough-0	Numero insufficiente di argomenti non opzione: inseriti {got}, richiesti almeno {need}
+it	not-enough-1	Numero insufficiente di argomenti non opzione: inseriti {got}, richiesti almeno {need}
+it	missing-1	Argomento richiesto mancante: {names}
+it	missing-2	Argomenti richiesti mancanti: {names}
+it	unknown-1	Argomento sconosciuto: {names}
+it	unknown-2	Argomenti sconosciuti: {names}
+it	choices	Valori non validi:\n  Argomento: {name}, Richiesto: {given}, Scelte: {choices}
+ja	not-enough-0	オプションではない引数が {got} 個では不足しています。少なくとも {need} 個の引数が必要です:
+ja	not-enough-1	オプションではない引数が {got} 個では不足しています。少なくとも {need} 個の引数が必要です:
+ja	missing-1	必須の引数が見つかりません: {names}
+ja	missing-2	必須の引数が見つかりません: {names}
+ja	unknown-1	未知の引数です: {names}
+ja	unknown-2	未知の引数です: {names}
+ja	choices	不正な値です:\n  引数は {name} です。与えられた値: {given}, 選択してください: {choices}
+ko	not-enough-0	옵션이 아닌 인수가 충분하지 않습니다: {got}개 입력받음, 최소 {need}개 입력 필요
+ko	not-enough-1	옵션이 아닌 인수가 충분하지 않습니다: {got}개 입력받음, 최소 {need}개 입력 필요
+ko	missing-1	필수 인수가 주어지지 않았습니다: {names}
+ko	missing-2	필수 인수가 주어지지 않았습니다: {names}
+ko	unknown-1	알 수 없는 인수입니다: {names}
+ko	unknown-2	알 수 없는 인수입니다: {names}
+ko	choices	유효하지 않은 값:\n  인수: {name}, 주어진 값: {given}, 선택지: {choices}
+nb	not-enough-0	Ikke nok ikke-alternativ argumenter: fikk {got}, trenger minst {need}
+nb	not-enough-1	Ikke nok ikke-alternativ argumenter: fikk {got}, trenger minst {need}
+nb	missing-1	Mangler obligatorisk argument: {names}
+nb	missing-2	Mangler obligatoriske argumenter: {names}
+nb	unknown-1	Ukjent argument: {names}
+nb	unknown-2	Ukjente argumenter: {names}
+nb	choices	Ugyldige verdier:\n  Argument: {name}, Gitt: {given}, Valg: {choices}
+nl	not-enough-0	Niet genoeg niet-optie-argumenten: {got} gekregen, minstens {need} nodig
+nl	not-enough-1	Niet genoeg niet-optie-argumenten: {got} gekregen, minstens {need} nodig
+nl	missing-1	Missend verplicht argument: {names}
+nl	missing-2	Missende verplichte argumenten: {names}
+nl	unknown-1	Onbekend argument: {names}
+nl	unknown-2	Onbekende argumenten: {names}
+nl	choices	Ongeldige waarden:\n  Argument: {name}, Gegeven: {given}, Keuzes: {choices}
+nn	not-enough-0	Ikkje nok ikkje-alternativ argument: fekk {got}, treng minst {need}
+nn	not-enough-1	Ikkje nok ikkje-alternativ argument: fekk {got}, treng minst {need}
+nn	missing-1	Manglar obligatorisk argument: {names}
+nn	missing-2	Manglar obligatoriske argument: {names}
+nn	unknown-1	Ukjent argument: {names}
+nn	unknown-2	Ukjende argument: {names}
+nn	choices	Ugyldige verdiar:\n  Argument: {name}, Gjeve: {given}, Val: {choices}
+pirate	not-enough-0	Not enough non-option arguments: got {got}, need at least {need}
+pirate	not-enough-1	Not enough non-option arguments: got {got}, need at least {need}
+pirate	missing-1	Ye be havin' to set the followin' argument land lubber: {names}
+pirate	missing-2	Ye be havin' to set the followin' arguments land lubber: {names}
+pirate	unknown-1	Unknown argument: {names}
+pirate	unknown-2	Unknown arguments: {names}
+pirate	choices	Invalid values:\n  Argument: {name}, Given: {given}, Choices: {choices}
+pl	not-enough-0	Niewystarczająca ilość argumentów: otrzymano {got}, wymagane co najmniej {need}
+pl	not-enough-1	Niewystarczająca ilość argumentów: otrzymano {got}, wymagane co najmniej {need}
+pl	missing-1	Brak wymaganego argumentu: {names}
+pl	missing-2	Brak wymaganych argumentów: {names}
+pl	unknown-1	Nieznany argument: {names}
+pl	unknown-2	Nieznane argumenty: {names}
+pl	choices	Nieprawidłowe wartości:\n  Argument: {name}, Otrzymano: {given}, Dostępne: {choices}
+pt	not-enough-0	Argumentos insuficientes não opcionais: Argumento {got}, necessário pelo menos {need}
+pt	not-enough-1	Argumentos insuficientes não opcionais: Argumento {got}, necessário pelo menos {need}
+pt	missing-1	Falta argumento obrigatório: {names}
+pt	missing-2	Faltando argumentos obrigatórios: {names}
+pt	unknown-1	Argumento desconhecido: {names}
+pt	unknown-2	Argumentos desconhecidos: {names}
+pt	choices	Valores inválidos:\n  Argumento: {name}, Dado: {given}, Escolhas: {choices}
+pt_BR	not-enough-0	Argumentos insuficientes: Argumento {got}, necessário pelo menos {need}
+pt_BR	not-enough-1	Argumentos insuficientes: Argumento {got}, necessário pelo menos {need}
+pt_BR	missing-1	Falta argumento obrigatório: {names}
+pt_BR	missing-2	Faltando argumentos obrigatórios: {names}
+pt_BR	unknown-1	Argumento desconhecido: {names}
+pt_BR	unknown-2	Argumentos desconhecidos: {names}
+pt_BR	choices	Valores inválidos:\n  Argumento: {name}, Dado: {given}, Opções: {choices}
+ru	not-enough-0	Недостаточно неопционных аргументов: есть {got}, нужно как минимум {need}
+ru	not-enough-1	Недостаточно неопционных аргументов: есть {got}, нужно как минимум {need}
+ru	missing-1	Не хватает необходимого аргумента: {names}
+ru	missing-2	Не хватает необходимых аргументов: {names}
+ru	unknown-1	Неизвестный аргумент: {names}
+ru	unknown-2	Неизвестные аргументы: {names}
+ru	choices	Недействительные значения:\n  Аргумент: {name}, Данное значение: {given}, Возможности: {choices}
+th	not-enough-0	ใส่อาร์กิวเมนต์ไม่ครบตามจำนวนที่กำหนด: ใส่ค่ามาจำนวน {got} ค่า, แต่ต้องการอย่างน้อย {need} ค่า
+th	not-enough-1	ใส่อาร์กิวเมนต์ไม่ครบตามจำนวนที่กำหนด: ใส่ค่ามาจำนวน {got} ค่า, แต่ต้องการอย่างน้อย {need} ค่า
+th	missing-1	อาร์กิวเมนต์จำเป็นที่ขาดไป: {names}
+th	missing-2	อาร์กิวเมนต์จำเป็นที่ขาดไป: {names}
+th	unknown-1	อาร์กิวเมนต์ที่ไม่รู้จัก: {names}
+th	unknown-2	อาร์กิวเมนต์ที่ไม่รู้จัก: {names}
+th	choices	ค่าไม่ถูกต้อง:\n  อาร์กิวเมนต์: {name}, ได้รับ: {given}, ตัวเลือก: {choices}
+tr	not-enough-0	Seçenek dışı argümanlar yetersiz: {got} bulundu, {need} gerekli
+tr	not-enough-1	Seçenek dışı argümanlar yetersiz: {got} bulundu, {need} gerekli
+tr	missing-1	Eksik zorunlu argüman: {names}
+tr	missing-2	Eksik zorunlu argümanlar: {names}
+tr	unknown-1	Bilinmeyen argüman: {names}
+tr	unknown-2	Bilinmeyen argümanlar: {names}
+tr	choices	Geçersiz değerler:\n  Argüman: {name}, Verilen: {given}, Seçimler: {choices}
+uk_UA	not-enough-0	Недостатньо аргументів: наразі {got}, потрібно {need} або більше
+uk_UA	not-enough-1	Недостатньо аргументів: наразі {got}, потрібно {need} або більше
+uk_UA	missing-1	Відсутній обов'язковий аргумент: {names}
+uk_UA	missing-2	Відсутні обов'язкові аргументи: {names}
+uk_UA	unknown-1	Аргумент {names} не підтримується
+uk_UA	unknown-2	Аргументи {names} не підтримуються
+uk_UA	choices	Некоректні значення:\n  Аргумент: {name}, Введено: {given}, Доступні варіанти: {choices}
+uz	not-enough-0	No-imkoniyat argumentlar yetarli emas: berilgan {got}, minimum {need}
+uz	not-enough-1	No-imkoniyat argumentlar yetarli emas: berilgan {got}, minimum {need}
+uz	missing-1	Majburiy argument berilmagan: {names}
+uz	missing-2	Majburiy argumentlar berilmagan: {names}
+uz	unknown-1	Noma'lum argument berilmagan: {names}
+uz	unknown-2	Noma'lum argumentlar berilmagan: {names}
+uz	choices	Nosoz qiymatlar:\n  Argument: {name}, Berilgan: {given}, Tanlovlar: {choices}
+zh_CN	not-enough-0	缺少 non-option 参数：传入了 {got} 个, 至少需要 {need} 个
+zh_CN	not-enough-1	缺少 non-option 参数：传入了 {got} 个, 至少需要 {need} 个
+zh_CN	missing-1	缺少必须的选项：{names}
+zh_CN	missing-2	缺少这些必须的选项：{names}
+zh_CN	unknown-1	无法识别的选项：{names}
+zh_CN	unknown-2	无法识别这些选项：{names}
+zh_CN	choices	无效的选项值：\n  选项名称: {name}, 传入的值: {given}, 可选的值：{choices}
+zh_TW	not-enough-0	non-option 引數不足：只傳入了 {got} 個, 至少要 {need} 個
+zh_TW	not-enough-1	non-option 引數不足：只傳入了 {got} 個, 至少要 {need} 個
+zh_TW	missing-1	缺少必須的引數：{names}
+zh_TW	missing-2	缺少這些必須的引數：{names}
+zh_TW	unknown-1	未知的引數：{names}
+zh_TW	unknown-2	未知的引數：{names}
+zh_TW	choices	無效的選項值：\n  引數名稱: {name}, 傳入的值: {given}, 可選的值：{choices}

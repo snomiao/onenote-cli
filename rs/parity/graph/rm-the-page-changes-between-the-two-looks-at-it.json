@@ -1,0 +1,16 @@
+{
+  "extends": "reads",
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201/content": [
+    {
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "body": "<html lang=\"en-US\">\n\t<head>\n\t\t<title>Retro</title>\n\t\t<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n\t\t<style>p { color: red }</style>\n\t</head>\n\t<body data-absolute-enabled=\"true\" style=\"font-family:Calibri;font-size:11pt\">\n\t\t<div style=\"position:absolute;left:48px;top:115px;width:624px\">\n\t\t\t<p style=\"margin-top:0pt\">First &amp; second &lt;line&gt;<br />after&nbsp;a break &quot;q&quot; &#39;s&#39; &amp;lt;</p>\n\t\t\t<p>was <span style=\"text-decoration:line-through\">wrong</span>, <del>gone</del> and <s>struck</s></p>\n\t\t\t<h1>Head über 😀</h1>\n\t\t\t<ul>\n\t\t\t\t<li>one</li>\n\t\t\t\t<li><p data-tag=\"to-do\">two</p></li>\n\t\t\t</ul>\n\t\t\t<ol><li>first</li></ol>\n\t\t\t<table style=\"border:1px solid\"><tr><td><p>a|b</p></td><td><b>c</b><br/>d</td><td></td></tr><tr><td>e</td><td><table><tr><td>in 1</td><td>in 2</td></tr><tr><td>in | 3</td></tr></table> after</td></tr></table>\n\t\t\t<TABLE><tr><th>H1</th><th> </th></tr><tr><td>v</td><td><a href=\"https://h.example/x\">cell link</a></td></tr></TABLE>\n\t\t\t<table></table>\n\t\t\t<p>see <a href=\"https://h.example/a?b=1&amp;c=(2)\">web [link]</a>, <a href=\"onenote:Meetings.one#Weekly%20sync&amp;section-id={00000201-0000-4000-8000-000000000201}&amp;page-id={00000402-0000-4000-8000-000000000402}&amp;end&amp;base-path=https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Old/Work\">page <b>link</b></a>, <a href=\"mailto:x@h.example\">mail</a>, <a name=\"x\">no link</a> and <a href='https://h.example/plain'></a></p>\n\t\t\t<img alt=\"A [chart]\" data-fullres-src=\"https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-00000000000000000000000000000701!1-00000201-0000-4000-8000-000000000201/$value\" data-fullres-src-type=\"image/png\" src=\"https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-00000000000000000000000000000799!1-00000201-0000-4000-8000-000000000201/$value\" data-src-type=\"image/jpeg\" width=\"5\" />\n\t\t\t<object data-attachment=\"notes \\ [1].pdf\" type=\"application/pdf\" data=\"https://graph.microsoft.com/v1.0/users('alice@contoso.example')/onenote/resources/1-00000000000000000000000000000702!1-00000201-0000-4000-8000-000000000201/$value\" />\n\t\t\t<p><img src=\"https://h.example/elsewhere.png\" /><img alt=\"nothing\" /></p>\n\t\t</div>\n\t</body>\n</html>\n "
+    }
+  ],
+  "DELETE /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000401!9-00000201-0000-4000-8000-000000000201": [
+    {
+      "status": 204
+    }
+  ]
+}

@@ -8,7 +8,9 @@ parity runner has no terminal. Put in front of both implementations, this
 gives each a pseudo-terminal of its own and passes on what was written to it,
 byte for byte (line ends arrive as CR LF, as a terminal gets them), and the
 command's exit code. What comes in on its own standard input is typed into
-the terminal. The terminal is the command's controlling terminal, in a
+the terminal before the command starts: the terminal shows what is typed, and
+a command that ends within milliseconds could otherwise be gone before it (it
+was, once, on a busy CI runner). The terminal is the command's controlling terminal, in a
 session of its own, as pty.fork makes it.
 
 This process holds the terminal open until the command has ended and what
@@ -35,6 +37,7 @@ import select
 import signal
 import sys
 import termios
+import time
 
 
 def write_all(fd: int, data: bytes) -> None:
@@ -46,7 +49,16 @@ def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2
+    typed = b"" if sys.stdin.isatty() else sys.stdin.buffer.read()
     master, slave = os.openpty()
+    write_all(master, typed)
+    # Linux shows it a moment later, from a thread of the kernel's: wait for
+    # it (every line end comes as CR LF), ten seconds at most.
+    shown, until = 0, time.monotonic() + 10
+    while shown < len(typed) + typed.count(b"\n") and select.select([master], [], [], max(0, until - time.monotonic()))[0]:
+        echo = os.read(master, 65536)
+        write_all(sys.stdout.fileno(), echo)
+        shown += len(echo)
     # A byte comes down this pipe for every signal, so that the wait below
     # wakes up when the command has ended.
     wake_read, wake_write = os.pipe()
@@ -83,8 +95,7 @@ def main() -> int:
         write_all(sys.stdout.fileno(), data)
         return bool(data)
 
-    stdin = sys.stdin.fileno()
-    reading = [master, stdin, wake_read]
+    reading = [master, wake_read]
     status = None
     held = True
     while True:
@@ -93,12 +104,6 @@ def main() -> int:
         ready, _, _ = select.select(reading, [], [], 1.0 if status is None else None)
         if master in ready and not copy():
             break
-        if stdin in ready:
-            data = os.read(stdin, 65536)
-            if data:
-                write_all(master, data)
-            else:
-                reading.remove(stdin)
         if status is None:
             try:
                 os.read(wake_read, 4096)

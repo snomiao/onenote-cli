@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { getAccessToken } from "./auth";
-import { graphBase } from "./graph-base";
+import { graphAddress, graphBase } from "./graph-base";
 import {
   isOneNoteResourceUrl,
   renderHtmlForRead,
@@ -109,7 +109,7 @@ interface GraphResponse<T> {
 
 async function graphFetch(path: string, init?: RequestInit): Promise<Response> {
   const token = await getAccessToken();
-  const url = path.startsWith("http") ? path : `${GRAPH_BASE}${path}`;
+  const url = path.startsWith("http") ? graphAddress(path) : `${GRAPH_BASE}${path}`;
   const doFetch = () => fetch(url, {
     ...init,
     headers: {

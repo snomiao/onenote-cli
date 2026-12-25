@@ -376,7 +376,7 @@ const CLOSED_ON_MACOS = "macOS's SQLite cannot open an index in WAL mode read-on
  * systems that SEARCH_ELSEWHERE names, and on macOS when the index is
  * `closed`.
  */
-function make(name, args, { db, mtime = MTIME, root = {}, tz = "UTC", env = {}, files, setup = [], stdin, after = AFTER, handback, normalize, pkg, skip, closed = false } = {}) {
+function make(name, args, { db, mtime = MTIME, root = {}, tz = "UTC", env = {}, files, setup = [], stdin, after = AFTER, handback, normalize, pkg, skip, closed = false, usage = false } = {}) {
   const lines = ['sh "<REPO>/rs/parity/package.sh"'];
   for (const [file, content] of Object.entries(root)) lines.push(`printf %s ${sq(content)} > ${ROOT}/${file}`);
   if (db) {
@@ -398,12 +398,14 @@ function make(name, args, { db, mtime = MTIME, root = {}, tz = "UTC", env = {}, 
     setup: lines,
     after,
     ...(normalize ? { normalize } : {}),
-    ...(typeof handback === "string" ? { handback } : args[0] === "search" ? { handback: { ...(closed ? { darwin: CLOSED_ON_MACOS } : {}), ...handback, ...SEARCH_ELSEWHERE } } : handback ? { handback } : {}),
+    ...(typeof handback === "string" ? { handback } : usage ? {} : args[0] === "search" ? { handback: { ...(closed ? { darwin: CLOSED_ON_MACOS } : {}), ...handback, ...SEARCH_ELSEWHERE } } : handback ? { handback } : {}),
     ...(skip ? { skip } : {}),
   });
 }
 /** A case the Rust binary answers alone. */
 const add = (name, args, options) => make(name, args, options);
+/** A command line yargs answers with help, the version or an error: the binary has its words, on every system. */
+const usage = (name, args, options) => make(name, args, { ...options, usage: true });
 /** A case that is handed to the JavaScript, and why. */
 const back = (name, why, args, options) => make(name, args, { ...options, handback: why });
 
@@ -774,6 +776,8 @@ add("search rows: bars in the names, grouped", search("oddity", "-g"), { db: "od
 // ── search: command lines that are yargs's to read ───────────────────────────
 
 const YARGS = "a command line Rust does not read; yargs does";
+/** Those in which yargs finds a mistake, or that ask for help or the version. */
+const ANSWERED = ["--help", "-h after the query", "no query", "no query but an option", "two words", "an unknown option", "an unknown short option", "a notebook starting with a dash", "-g false and no query", "--notebook-id", "--version"];
 for (const [name, args] of [
   ["--online", ["plan", "--online"]],
   ["-o", ["plan", "-o"]],
@@ -814,32 +818,33 @@ for (const [name, args] of [
   ["an empty query", [""]],
   ["--version", ["plan", "--version"]],
 ]) {
-  back(`search yargs: ${name}`, YARGS, search(...args), NOTES);
+  if (ANSWERED.includes(name)) usage(`search yargs: ${name}`, search(...args), NOTES);
+  else back(`search yargs: ${name}`, YARGS, search(...args), NOTES);
 }
-back("search yargs: an option before the command", YARGS, ["-g", "search", "plan"], NOTES);
+usage("search yargs: an option before the command", ["-g", "search", "plan"], NOTES);
 
 // ── everything else is the JavaScript's ──────────────────────────────────────
 
 const NOT_PORTED = "not ported";
-// The read-only Graph commands are ported (rs/parity-graph.gen.mjs has their
+// The Graph commands are ported (rs/parity-graph.gen.mjs has their
 // cases); with the empty HOME of these cases there is no config.json, which
 // the TypeScript writes before it says that a client id is needed.
 const NO_CONFIG = "no config.json: the TypeScript writes one first";
-back("cli: no command", "yargs's usage error", []);
-back("cli: --help", "yargs's", ["--help"]);
-back("cli: -h", "yargs's", ["-h"]);
-back("cli: --version", "yargs's; it reads the version from package.json", ["--version"]);
-back("cli: an unknown command", "yargs's usage error", ["frobnicate"]);
+usage("cli: no command", []);
+usage("cli: --help", ["--help"]);
+usage("cli: -h", ["-h"]);
+usage("cli: --version", ["--version"]);
+usage("cli: an unknown command", ["frobnicate"]);
 back("cli: ls", NO_CONFIG, ["ls"]);
 back("cli: list with a path", NO_CONFIG, ["list", "Work/Meetings"]);
 back("cli: notebooks list", NO_CONFIG, ["notebooks", "list", "--json"]);
-back("cli: notebooks without a subcommand", "yargs's usage error", ["notebooks"]);
+usage("cli: notebooks without a subcommand", ["notebooks"]);
 back("cli: sections list", NO_CONFIG, ["sections", "ls", "Work"]);
 back("cli: section-groups list", NO_CONFIG, ["section-groups", "list"]);
 back("cli: pages list", NO_CONFIG, ["pages", "list", "Work/Meetings", "--limit", "3"]);
-back("cli: pages update with a bad action", "yargs's usage error", ["pages", "update", "x", "-t", "body", "-a", "erase", "-c", "y"]);
-back("cli: read", NOT_PORTED, ["read", "Work/Meetings/Retro"]);
-back("cli: rename with an ID", NOT_PORTED, ["rename", "0-1234567890abcdef", "New name"]);
+usage("cli: pages update with a bad action", ["pages", "update", "x", "-t", "body", "-a", "erase", "-c", "y"]);
+back("cli: read", NO_CONFIG, ["read", "Work/Meetings/Retro"]);
+add("cli: rename with an ID", ["rename", "0-1234567890abcdef", "New name"]);
 back("cli: sync", NOT_PORTED, ["sync"]);
 // reindex writes a new index, so its modification time is the time of the run.
 const AFTER_REINDEX = [AFTER[0], `${FILES} ${ROOT}/.onenote <HOME>/.onenote-cli`];
@@ -867,15 +872,15 @@ add("auth setup: with an index, a cache directory and a .env around", ["auth", "
   env: { ONENOTE_CACHE_DIR: "<CWD>/cache", ONENOTE_CLIENT_ID: "00000000-0000-0000-0000-000000000000" },
   files: { ".env": "FOO=bar\n" },
 });
-back("auth setup: --help", YARGS, ["auth", "setup", "--help"]);
-back("auth setup: one word more", YARGS, ["auth", "setup", "now"]);
-back("auth setup: an option", YARGS, ["auth", "setup", "--json"]);
+usage("auth setup: --help", ["auth", "setup", "--help"]);
+usage("auth setup: one word more", ["auth", "setup", "now"]);
+usage("auth setup: an option", ["auth", "setup", "--json"]);
 back("auth setup: ONENOTE_CLI_NO_NATIVE=1", "the user's way out", ["auth", "setup"], { env: { ONENOTE_CLI_NO_NATIVE: "1" } });
 back("auth setup: a bunfig.toml here", "bun reads it; it can preload scripts", ["auth", "setup"], { files: { "bunfig.toml": "# nothing\n" } });
 back("cli: auth list", NO_CONFIG, ["auth", "list"]);
 back("cli: auth whoami", NO_CONFIG, ["auth", "whoami"]);
-back("cli: auth without a subcommand", "yargs's usage error", ["auth"]);
-back("cli: SEARCH in capitals is no command", "yargs's usage error", ["SEARCH", "plan"], NOTES);
+usage("cli: auth without a subcommand", ["auth"]);
+usage("cli: SEARCH in capitals is no command", ["SEARCH", "plan"], NOTES);
 
 // ── cases from the independent verification ──────────────────────────────────
 
@@ -924,7 +929,6 @@ const GOES_BACK = {
   "search options: a limit with a plus": YARGS,
   "search options: a limit in fullwidth digits": YARGS,
   "search options: an offset of 00": YARGS,
-  "search options: -v after the query": YARGS,
   "search options: --online=false": YARGS,
   "search options: --no-online": YARGS,
   'search time: TZ="UTC0"': NO_ZONE_NAME,
@@ -941,14 +945,13 @@ const GOES_BACK = {
   "search state: .env here is a directory": "a .env that is not a file is not looked into",
   "search state: .env.test.local here sets TZ": "every .env file bun might load is looked at, whatever NODE_ENV is",
   "search state: the index's time has a fraction": LAST_MILLISECOND,
-  "auth setup: an empty argument after it": YARGS,
   "search time: EST5EDT": { darwin: UNKNOWN_ON_MACOS },
 };
 const wentBack = new Set();
 /** A case of the verification: for Rust, unless `GOES_BACK` has a reason. */
 function also(name, args, options) {
   if (GOES_BACK[name]) wentBack.add(name);
-  make(name, args, { ...options, handback: GOES_BACK[name] });
+  make(name, args, { ...options, handback: GOES_BACK[name], usage: args.includes("-v") });
 }
 
 // queries

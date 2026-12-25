@@ -5797,8 +5797,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: -h after the query",
@@ -5817,8 +5816,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: no query",
@@ -5835,8 +5833,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: no query but an option",
@@ -5854,8 +5851,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: two words",
@@ -5874,8 +5870,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: an unknown option",
@@ -5894,8 +5889,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: an unknown short option",
@@ -5914,8 +5908,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: short options in one",
@@ -6267,8 +6260,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: --no-group",
@@ -6348,8 +6340,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: --maxLines",
@@ -6390,8 +6381,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: -- before the query",
@@ -6507,8 +6497,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search yargs: an option before the command",
@@ -6527,8 +6516,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "cli: no command",
@@ -6542,8 +6530,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's usage error"
+      ]
     },
     {
       "name": "cli: --help",
@@ -6559,8 +6546,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's"
+      ]
     },
     {
       "name": "cli: -h",
@@ -6576,8 +6562,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's"
+      ]
     },
     {
       "name": "cli: --version",
@@ -6593,8 +6578,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's; it reads the version from package.json"
+      ]
     },
     {
       "name": "cli: an unknown command",
@@ -6610,8 +6594,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's usage error"
+      ]
     },
     {
       "name": "cli: ls",
@@ -6681,8 +6664,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's usage error"
+      ]
     },
     {
       "name": "cli: sections list",
@@ -6764,8 +6746,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's usage error"
+      ]
     },
     {
       "name": "cli: read",
@@ -6783,7 +6764,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: rename with an ID",
@@ -6801,8 +6782,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "not ported"
+      ]
     },
     {
       "name": "cli: sync",
@@ -6958,8 +6938,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "auth setup: one word more",
@@ -6977,8 +6956,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "auth setup: an option",
@@ -6996,8 +6974,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "auth setup: ONENOTE_CLI_NO_NATIVE=1",
@@ -7089,8 +7066,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's usage error"
+      ]
     },
     {
       "name": "cli: SEARCH in capitals is no command",
@@ -7108,8 +7084,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "yargs's usage error"
+      ]
     },
     {
       "name": "search query: blanks around a word",
@@ -9208,8 +9183,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "search options: --online=false",
@@ -11085,8 +11059,7 @@
       "after": [
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
-      ],
-      "handback": "a command line Rust does not read; yargs does"
+      ]
     },
     {
       "name": "auth setup: a package directory with blanks",

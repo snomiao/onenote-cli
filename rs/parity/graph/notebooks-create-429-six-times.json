@@ -1,0 +1,16 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 429,
+      "headers": {
+        "retry-after": "1"
+      },
+      "json": {
+        "error": {
+          "message": "Slow"
+        }
+      }
+    }
+  ]
+}

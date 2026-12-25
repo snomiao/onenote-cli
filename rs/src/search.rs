@@ -291,7 +291,7 @@ struct Request<'a> {
 /// whenever the `-wal` file is not there, whatever the journal mode. A sync
 /// leaves it there (its last connection is never closed); an index that
 /// something closed cleanly has none.
-fn openable_by_the_runtime(file: &Path) -> Result<(), HandBack> {
+pub fn openable_by_the_runtime(file: &Path) -> Result<(), HandBack> {
     if cfg!(target_os = "macos") {
         let mut wal = file.as_os_str().to_owned();
         wal.push("-wal");

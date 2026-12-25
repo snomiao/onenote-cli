@@ -55,8 +55,7 @@ jobs:
       bins: onenote-cli
       version: ${{ inputs.version }}
       npm-tag: ${{ inputs.npm_tag || 'latest' }}
-      # Both commands are the same binary. --help is yargs's, so these go
-      # through the hand-back to src/index.ts on every machine.
+      # Both commands are the same binary, which prints yargs's help itself.
       # (--version is no use as the check: installed with bun, yargs cannot
       # find the package and prints "unknown".)
       smoke: onenote --help
@@ -64,9 +63,9 @@ jobs:
       # Rust against TypeScript, on the binaries that were just built, on
       # Linux, macOS and Windows (rs/parity.gen.mjs says what the cases are;
       # nothing in them reaches Microsoft, and every case that would sync
-      # runs with an empty home, without a token; the read-only Graph
-      # commands run against a stand-in for Graph on 127.0.0.1 with a
-      # made-up sign-in, rs/parity-graph.gen.mjs). rs/parity/proof.sh runs,
+      # runs with an empty home, without a token; the Graph commands, those
+      # that change something among them, run against a stand-in for Graph on
+      # 127.0.0.1 with a made-up sign-in, rs/parity-graph.gen.mjs). rs/parity/proof.sh runs,
       # side by side, in bash (Git Bash on Windows):
       #   - every case, TypeScript against the binary;
       #   - the binary alone against a stand-in package, which fails unless
@@ -100,24 +99,32 @@ jobs:
       # who has to answer it. `auth setup` is answered by the binary itself
       # on every system (it prints the setup guide and needs nothing); it is
       # the one ported command that can run on a machine with no index.
-      # --help is yargs's, so the binary hands it to the JavaScript.
+      # --help is the binary's too; `--no-md` is a spelling it leaves to
+      # yargs, which finds that the section and the title are missing.
       # `ls` with a path three deep fails before it signs in or asks Graph,
       # so the binary prints yargs's help and the error itself (exit 1)
-      # anywhere; every other read-only command needs a token.
+      # anywhere; every other command that asks Graph needs a token.
       # `onenote search` is not run here on purpose: without an index the
       # TypeScript starts a sync, and on a machine that is signed in that is
       # a real one. (It is native on Linux and macOS and handed back on
       # Windows; the parity job shows that on each.)
       smoke-extra: |
-        [handback] onenote-cli --help => List notebooks, sections, or pages
+        [native] onenote-cli --help => List notebooks, sections, or pages
+        [1] [handback] onenote-cli pages create --no-md => Missing required arguments: section, title
         [native] onenote auth setup => === onenote-cli OAuth Setup ===
         [native] onenote-cli auth setup => onenote auth login
         [1] [native] onenote ls Work/Meetings/Retro => points to a page, not a listable container
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): `auth setup` is the binary's own; what it
       # hands back to src/index.ts, which is TypeScript and runs on bun only,
-      # says so.
+      # says so. The first line is the first run after the install, through the
+      # package manager's command script, and has to be the same with each of
+      # them. pnpm's sets NODE_PATH, and with a NODE_* variable set the binary
+      # hands every command back: there the first run says that it needs bun,
+      # whatever the command, and the next ones, which start the binary
+      # directly, answer. So it is a command that is handed back anyway.
       smoke-node-only: |
-        [127] onenote --help => onenote needs bun for --help: https://bun.sh
-        [native] onenote auth setup => === onenote-cli OAuth Setup ===
-        [127] [handback] onenote-cli --help => onenote-cli needs bun for --help: https://bun.sh
+        [127] onenote pages create --no-md => onenote needs bun for pages: https://bun.sh
+        [native] onenote --help => List notebooks, sections, or pages
+        [native] onenote-cli auth setup => === onenote-cli OAuth Setup ===
+        [127] [handback] onenote-cli pages create --no-md => onenote-cli needs bun for pages: https://bun.sh
