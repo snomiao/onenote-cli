@@ -182,9 +182,13 @@ fn keep(keeper: &mut Keeper, path: &std::path::Path, cache: Cache, answer: &Obje
 
 /// `console.error(text)`, at once.
 fn say(errors: Errors, text: &str) {
+    write_error(&console::error_text(errors, text));
+}
+
+fn write_error(text: &str) {
     use std::io::Write;
     let mut stream = std::io::stderr().lock();
-    let _ = stream.write_all(console::error_text(errors, text).as_bytes()).and_then(|()| stream.flush());
+    let _ = stream.write_all(text.as_bytes()).and_then(|()| stream.flush());
 }
 
 /// What the service said to a request for tokens.
@@ -292,10 +296,16 @@ impl Service {
             say(errors, &first);
         }
         let text = |name: &str| start.body.get(name).map_or("undefined".to_string(), Json::to_text);
-        say(errors, &text("message"));
+        match (start.body.get("message"), errors) {
+            // bun prints a value that is no text in a colour of its own.
+            (None, Errors::Red) => write_error("\x1b[0m\x1b[2mundefined\x1b[0m\n"),
+            _ => say(errors, &text("message")),
+        }
         let copied = start.body.get("user_code").and_then(Json::as_str).map(|code| copy(code.to_string(), errors));
         let done = self.poll(&start, &text("device_code"), path, refusal, errors);
-        if let Some(copied) = copied {
+        // The TypeScript waits for it as well, except when it ends with an
+        // error.
+        if let (Some(copied), Ok(_)) = (copied, &done) {
             let _ = copied.join();
         }
         done

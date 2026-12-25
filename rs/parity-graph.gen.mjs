@@ -797,6 +797,12 @@ const tokensFor = (who, n = 2, more = {}, claims = {}) => ({
 });
 const refused = (error, more = {}, status = 400, headers) => ({ status, ...(headers ? { headers } : {}), json: { error, error_description: `AADSTS70008: ${error}, says the stand-in.`, error_codes: [70008], timestamp: "2026-03-08 09:05:07Z", trace_id: "trace", correlation_id: "correlation", ...more } });
 const enterCode = { json: { user_code: "PARITY123", device_code: "parity-dc-1", verification_uri: "https://login.example/device", expires_in: 900, interval: 1, message: "To sign in, use a web browser to open the page https://login.example/device and enter the code PARITY123 to authenticate." } };
+/**
+ * The same without the code apart, so that nothing is copied to the
+ * clipboard: a command that ends with an error does not wait for that, and
+ * whether it still says "copied" would be a matter of milliseconds.
+ */
+const showCode = { json: { ...enterCode.json, user_code: undefined } };
 const PENDING = refused("authorization_pending");
 
 /**
@@ -838,7 +844,7 @@ signsIn("a cache that is a link", LIST, REFRESHED, { setup: ["mkdir <HOME>/elsew
 
 // Once for a command, whatever the command asks Graph.
 signsIn("ls Work", ["ls", "Work"], REFRESHED);
-signsIn("read", ["read", "Work/Meetings/Retro"], REFRESHED);
+signsIn("read", ["read", "Work/Meetings/Retro", "--html"], REFRESHED);
 signsIn("rm with the sha", ["rm", "Work/Meetings/Retro", "--sha", SHA], REFRESHED, { on: "rm-a-308-is-followed" });
 signsIn("notebooks create", ["notebooks", "create", "New one"], REFRESHED, { on: "notebooks-create" });
 signsIn("cp", ["cp", "Work/Meetings", "Team Notes"], REFRESHED, { on: "cp" });
@@ -877,7 +883,7 @@ signsIn("refused, and what pages content says first", ["pages", "content", "Work
 signsIn("refused with a suberror", LIST, [[ALICE_RT, refused("invalid_grant", { suberror: "bad_token" })], ...SIGN_IN_AGAIN]);
 signsIn("refused at length", LIST, [[ALICE_RT, refused("x".repeat(400))], ...SIGN_IN_AGAIN]);
 signsIn("refused in another shape", LIST, [[ALICE_RT, { status: 400, json: { error_description: "No \"error\"" } }], ...SIGN_IN_AGAIN]);
-signsIn("tokens, and a word of trouble with them", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, tokensFor("alice", 7, { error_description: "No \"error\"", error_codes: [1, 2] })]]]);
+signsIn("tokens, and a word of trouble with them", LIST, [[DEVICE_CODE, showCode], [DEVICE, [PENDING, tokensFor("alice", 7, { error_description: "No \"error\"", error_codes: [1, 2] })]]]);
 signsIn("refused with a web page", LIST, [[ALICE_RT, { status: 502, body: "<html>" }], ...SIGN_IN_AGAIN]);
 signsIn("a web page for tokens", LIST, [[ALICE_RT, { body: "<html>" }], ...SIGN_IN_AGAIN]);
 signsIn("a redirect for tokens", LIST, [[ALICE_RT, { status: 307, headers: { location: "/login/elsewhere" } }], ...SIGN_IN_AGAIN]);
@@ -889,10 +895,10 @@ signsIn("nobody answers", LIST, [[ALICE_RT, { drop: true }], [DEVICE_CODE, { dro
 signsIn("the sign-in service cannot be reached", LIST, [], { env: { ONENOTE_LOGIN_BASE: "http://127.0.0.1:9" } });
 signsIn("the code has to wait", LIST, [[DEVICE_CODE, refused("temporarily_unavailable", { error_codes: [90033, 7] }, 429, { "retry-after": "30" })]]);
 signsIn("the code has to wait, and no word of why", LIST, [[DEVICE_CODE, { status: 500, json: {} }]]);
-signsIn("the user says no", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, refused("authorization_declined")]]]);
-signsIn("the code runs out", LIST, [[DEVICE_CODE, { json: { ...enterCode.json, expires_in: 1, interval: 3 } }], [DEVICE, PENDING]]);
-signsIn("the question for the code is dropped", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, { drop: true }]]]);
-signsIn("the question for the code has to wait", LIST, [[DEVICE_CODE, enterCode], [DEVICE, refused("authorization_pending", { error_codes: [90033] }, 429, { "retry-after": "1" })]]);
+signsIn("the user says no", LIST, [[DEVICE_CODE, showCode], [DEVICE, [PENDING, refused("authorization_declined")]]]);
+signsIn("the code runs out", LIST, [[DEVICE_CODE, { json: { ...showCode.json, expires_in: 1, interval: 3 } }], [DEVICE, PENDING]]);
+signsIn("the question for the code is dropped", LIST, [[DEVICE_CODE, showCode], [DEVICE, [PENDING, { drop: true }]]]);
+signsIn("the question for the code has to wait", LIST, [[DEVICE_CODE, showCode], [DEVICE, refused("authorization_pending", { error_codes: [90033] }, 429, { "retry-after": "1" })]]);
 signsIn("the question for the code may wait", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [refused("authorization_pending", {}, 400, { "retry-after": "30" }), tokensFor("alice", 7)]]]);
 
 // Not refreshed by the binary, which finds that out before it asks anybody.

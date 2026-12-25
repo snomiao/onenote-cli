@@ -19,7 +19,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const binary = path.resolve(process.argv[2] ?? "");
+const named = path.resolve(process.argv[2] ?? "");
+const binary = process.platform === "win32" && !fs.existsSync(named) ? `${named}.exe` : named;
 if (!process.argv[2] || !fs.existsSync(binary)) {
   console.error("usage: refresh.mjs <binary>");
   process.exit(2);

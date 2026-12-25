@@ -9710,7 +9710,8 @@
       "name": "sign-in: read",
       "args": [
         "read",
-        "Work/Meetings/Retro"
+        "Work/Meetings/Retro",
+        "--html"
       ],
       "env": {
         "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sign-in-read.json",

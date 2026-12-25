@@ -61,7 +61,7 @@
 #     side by side, each lane taking every fourth (every second) group of
 #     cases that rs/parity.gen.mjs --groups names, one run of the parity
 #     runner per group; `graph` runs in three lanes, each taking every third
-#     case of rs/parity-graph.json.
+#     case of rs/parity-graph.json, and `graph-handback` in two.
 #
 # Each writes to a file. At the end one line is printed for each that
 # passed (and how many cases were skipped on this system), and all of what a
@@ -91,7 +91,7 @@ if [ -z "$platform" ]; then
   esac
 fi
 case "$platform" in
-  win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph2 graph-handback refresh unit" ts="python -I rs/parity/ts.py" terminal=no ;;
+  win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph2 graph-handback0 graph-handback1 refresh unit" ts="python -I rs/parity/ts.py" terminal=no ;;
   *) runs="plain terminal handback graph graph-terminal graph-handback refresh zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
 esac
 # The Graph cases: both sides behind the stand-in for Graph.
@@ -126,8 +126,8 @@ graph_handback() {
 graph_lane() {
   number=$1 lanes=$2
   shift 2
-  node -e 'const spec = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); spec.cases = spec.cases.filter((_, i) => i % Number(process.argv[3]) === Number(process.argv[2])); process.stdout.write(JSON.stringify(spec));' rs/parity-graph.json "$number" "$lanes" > "$logs/graph$number.json" || return
-  node "$runner" --cases "$(cd "$logs" && (pwd -W 2> /dev/null || pwd))/graph$number.json" "$@"
+  node -e 'const spec = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); spec.cases = spec.cases.filter((_, i) => i % Number(process.argv[3]) === Number(process.argv[2])); process.stdout.write(JSON.stringify(spec));' rs/parity-graph.json "$number" "$lanes" > "$logs/graph$number-$lanes.json" || return
+  node "$runner" --cases "$(cd "$logs" && (pwd -W 2> /dev/null || pwd))/graph$number-$lanes.json" "$@"
 }
 node rs/parity.gen.mjs --groups > "$logs/groups" 2> /dev/null || exit 1
 # lane <number> <of how many> <runner options...>: the runner once for each
@@ -156,6 +156,7 @@ for name in $runs; do
     graph-terminal) start graph-terminal node "$runner" --cases rs/parity-graph.json --ts "python3 rs/parity/terminal.py $graph $ts" --rs "python3 rs/parity/terminal.py $graph $binary" ;;
     graph-handback) start graph-handback graph_handback ;;
     refresh) start refresh node rs/parity/refresh.mjs "$binary" ;;
+    graph-handback[0-9]) start "$name" graph_lane "${name#graph-handback}" 2 --rs "$graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts ;;
     zones | unit) start "$name" cargo test --locked --manifest-path rs/Cargo.toml -- --nocapture ;;
   esac
 done

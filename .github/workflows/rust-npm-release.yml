@@ -96,6 +96,9 @@ jobs:
       parity: >-
         bun install --frozen-lockfile
         && sh rs/parity/proof.sh "$RUSTIFY_PARITY" "$RUSTIFY_BIN_DIR/onenote-cli"
+      # Windows takes close to half an hour (every program a case starts is
+      # slow to start there).
+      parity-timeout-minutes: 50
       parity-platforms: '["linux-x64", "darwin-arm64", "win32-x64"]'
       # Run once on every platform after installing, each line marked with
       # who has to answer it. `auth setup` is answered by the binary itself
