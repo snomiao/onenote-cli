@@ -7,7 +7,7 @@
 # CI workflow runs this on each of the three, against the binary it has just
 # built for that system ($RUSTIFY_PLATFORM names the system; without it,
 # `uname` does). First rs/parity.json is checked to be what rs/parity.gen.mjs
-# writes, rs/parity-graph*.json what rs/parity-graph.gen.mjs writes,
+# writes, rs/parity-graph.json what rs/parity-graph.gen.mjs writes,
 # rs/src/help/ what this TypeScript's yargs prints (rs/help.gen.mjs), and
 # rs/src/unicode.rs, the lower case of every code point the binary answers
 # from, to be what this bun says (rs/unicode.gen.mjs); then these run side
@@ -23,17 +23,18 @@
 #             JavaScript; then the same on a pseudo-terminal
 #   graph     the commands that talk to Microsoft Graph, those that change
 #             something among them, and what yargs answers: TypeScript against
-#             the binary, both talking to a stand-in for Graph on 127.0.0.1
-#             with a made-up sign-in (rs/parity-graph.gen.mjs,
-#             rs/parity/graph.mjs), which writes down every request; nothing
-#             reaches Microsoft
+#             the binary, both talking to a stand-in for Graph and for the
+#             sign-in service on 127.0.0.1 with a made-up sign-in
+#             (rs/parity-graph.gen.mjs, rs/parity/graph.mjs), which writes
+#             down every request; nothing reaches Microsoft
 #   graph-terminal
 #             the same on a pseudo-terminal
 #   graph-handback
 #             the binary alone for those, against the stand-in package, on
-#             pipes and on a pseudo-terminal, and for the cases in which the
-#             TypeScript would ask Microsoft for a token
-#             (rs/parity-graph-handback.json, never run against it)
+#             pipes and on a pseudo-terminal
+#   refresh   that no refresh token is lost: commands side by side, killed,
+#             with a full disk, before and after the TypeScript
+#             (rs/parity/refresh.mjs)
 #   zones     `cargo test` in rs/: the unit tests, among them the one that
 #             compares every time zone the binary reads with the runtime's
 #             own time zone database, for 1970 to 2099 (rs/src/time.rs), and
@@ -59,7 +60,7 @@
 #     so a case takes seconds. `plain` and `handback` therefore run in lanes,
 #     side by side, each lane taking every fourth (every second) group of
 #     cases that rs/parity.gen.mjs --groups names, one run of the parity
-#     runner per group; `graph` runs in two lanes, each taking every second
+#     runner per group; `graph` runs in three lanes, each taking every third
 #     case of rs/parity-graph.json.
 #
 # Each writes to a file. At the end one line is printed for each that
@@ -90,8 +91,8 @@ if [ -z "$platform" ]; then
   esac
 fi
 case "$platform" in
-  win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph-handback unit" ts="python -I rs/parity/ts.py" terminal=no ;;
-  *) runs="plain terminal handback graph graph-terminal graph-handback zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
+  win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph2 graph-handback refresh unit" ts="python -I rs/parity/ts.py" terminal=no ;;
+  *) runs="plain terminal handback graph graph-terminal graph-handback refresh zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
 esac
 # The Graph cases: both sides behind the stand-in for Graph.
 graph="node rs/parity/graph.mjs"
@@ -116,16 +117,8 @@ handback() {
   node "$runner" --cases rs/parity.json --rs "python3 rs/parity/terminal.py $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts
 }
 graph_handback() {
-  code=0
-  for cases in rs/parity-graph.json rs/parity-graph-handback.json; do
-    node "$runner" --cases "$cases" --rs "$graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts || code=1
-  done
-  if [ "$terminal" = yes ]; then
-    for cases in rs/parity-graph.json rs/parity-graph-handback.json; do
-      node "$runner" --cases "$cases" --rs "python3 rs/parity/terminal.py $graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts || code=1
-    done
-  fi
-  return $code
+  node "$runner" --cases rs/parity-graph.json --rs "$graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts || return
+  [ "$terminal" = no ] || node "$runner" --cases rs/parity-graph.json --rs "python3 rs/parity/terminal.py $graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts
 }
 # graph_lane <number> <of how many> <runner options...>: every so-manyth
 # case of rs/parity-graph.json, from a cases file of their own (in the logs
@@ -159,9 +152,10 @@ for name in $runs; do
     handback) start handback handback ;;
     handback[0-9]) start "$name" lane "${name#handback}" 2 --rs "$binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts ;;
     graph) start graph node "$runner" --cases rs/parity-graph.json --ts "$graph $ts" --rs "$graph $binary" ;;
-    graph[0-9]) start "$name" graph_lane "${name#graph}" 2 --ts "$graph $ts" --rs "$graph $binary" ;;
+    graph[0-9]) start "$name" graph_lane "${name#graph}" 3 --ts "$graph $ts" --rs "$graph $binary" ;;
     graph-terminal) start graph-terminal node "$runner" --cases rs/parity-graph.json --ts "python3 rs/parity/terminal.py $graph $ts" --rs "python3 rs/parity/terminal.py $graph $binary" ;;
     graph-handback) start graph-handback graph_handback ;;
+    refresh) start refresh node rs/parity/refresh.mjs "$binary" ;;
     zones | unit) start "$name" cargo test --locked --manifest-path rs/Cargo.toml -- --nocapture ;;
   esac
 done
@@ -172,7 +166,7 @@ failed=0
 for name in $runs; do
   code=$(cat "$logs/$name.exit" 2> /dev/null || echo "no exit code")
   if [ "$code" = 0 ]; then
-    grep -E 'case\(s\)|^test result|answers compared' "$logs/$name.log" | sed "s/^/$name: /"
+    grep -E 'case\(s\)|sign-in test|^test result|answers compared' "$logs/$name.log" | sed "s/^/$name: /"
   else
     echo "$name: FAILED ($code)"
     cat "$logs/$name.log"

@@ -1,0 +1,24 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000002
+      },
+      "json": {
+        "token_type": "Bearer",
+        "expires_in": 3600,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-2",
+        "refresh_token": "parity-rt-alice-2",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ]
+}

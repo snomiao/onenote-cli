@@ -57,6 +57,14 @@ impl Object {
         }
     }
 
+    /// The value of a property, to change it in place.
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Json> {
+        match array_index(key) {
+            Some(i) => self.index.get_mut(&i),
+            None => self.named.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v),
+        }
+    }
+
     /// Sets a property. An existing key keeps its place.
     pub fn set(&mut self, key: &str, value: Json) {
         match array_index(key) {
@@ -83,6 +91,11 @@ impl Object {
     /// The properties in JavaScript's enumeration order.
     pub fn entries(&self) -> impl Iterator<Item = (String, &Json)> {
         self.index.iter().map(|(k, v)| (k.to_string(), v)).chain(self.named.iter().map(|(k, v)| (k.clone(), v)))
+    }
+
+    /// The same, to change the values in place.
+    pub fn entries_mut(&mut self) -> impl Iterator<Item = (String, &mut Json)> {
+        self.index.iter_mut().map(|(k, v)| (k.to_string(), v)).chain(self.named.iter_mut().map(|(k, v)| (k.clone(), v)))
     }
 
     /// `Object.keys(object)`

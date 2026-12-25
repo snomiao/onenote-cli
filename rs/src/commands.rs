@@ -1,7 +1,7 @@
 //! The commands of src/index.ts that ask Microsoft Graph: `ls`, the
 //! `notebooks`, `sections`, `section-groups` and `pages` commands, `read`,
-//! `export`, `rm`, `cp` and `rename`; with them `auth whoami` and `auth
-//! list`, and yargs's own answers (`--help`, `--version`, a command line that
+//! `export`, `rm`, `cp` and `rename`; with them `auth whoami`, `auth
+//! list` and `auth logout`, and yargs's own answers (`--help`, `--version`, a command line that
 //! is wrong).
 //!
 //! args.rs reads the command line, help.rs has what yargs prints. When a
@@ -19,7 +19,7 @@ use crate::json::{self, Json};
 use crate::markdown::markdown_to_html;
 use crate::refs::{normalize_ref, Session};
 use crate::render::{encode_uri_component, sha4};
-use crate::{auth, export, help, jsurl, read, HandBack, Machine};
+use crate::{auth, export, help, jsurl, login, persist, read, HandBack, Machine};
 
 /// The command's own values, in the names of src/index.ts.
 struct Listing {
@@ -30,7 +30,7 @@ struct Listing {
 /// Whether the command prints on stderr even when all goes well, or changes
 /// something: then it is started only where stderr can be written here.
 fn needs_errors(id: &str) -> bool {
-    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list")
+    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list" | "auth logout")
 }
 
 /// Variables that change where fetch connects or whom it trusts: bun reads
@@ -112,7 +112,21 @@ pub fn show_version(machine: &Machine) -> Result<(Console, i32), HandBack> {
 }
 
 /// Runs a command: what it prints and its exit code, or `HandBack`.
+///
+/// While the token cache may be out of date the JavaScript must not run
+/// (login.rs): then the command ends here, with an error of its own.
 pub fn run(id: &'static str, values: &Values, machine: &Machine) -> Result<(Console, i32), HandBack> {
+    match work(id, values, machine) {
+        Err(HandBack) if login::unsaved() => {
+            let mut console = Console::new(machine.terminal, Some(console::errors().unwrap_or(Errors::Plain)));
+            console.error(&format!("Error: {}", login::STOPPED))?;
+            Ok((console, 1))
+        }
+        done => done,
+    }
+}
+
+fn work(id: &'static str, values: &Values, machine: &Machine) -> Result<(Console, i32), HandBack> {
     network_plain()?;
     dotenv_plain(machine)?;
     // Where an error is printed by the binary; elsewhere it goes back.
@@ -251,9 +265,13 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
         "sections get" => console.log(&session.get_section(reference)?.pretty()),
         "pages get" => console.log(&session.get_page(reference)?.pretty()),
         "pages content" => {
-            console.error(&console.dim("[deprecated] Use 'onenote read <ref> --html' instead."))?;
-            let page = session.page(reference)?;
-            console.log(&session.graph.text(&format!("{}/onenote/pages/{}/content", page.api_base, page.id))?);
+            // A sign-in may have to show its message in between.
+            login::say_first(&console.dim("[deprecated] Use 'onenote read <ref> --html' instead."));
+            let content = session.page(reference).and_then(|page| session.graph.text(&format!("{}/onenote/pages/{}/content", page.api_base, page.id)));
+            if let Some(deprecated) = login::take_first() {
+                console.error(&deprecated)?;
+            }
+            console.log(&content?);
         }
         "read" => {
             let raw = values.flag("html");
@@ -363,8 +381,74 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
                 }
             }
         }
+        "auth logout" => logout(values.text("email"), values.flag("all"), console)?,
         // `open`, `sync` and the others.
         _ => return Err(Fail::HandBack),
+    }
+    Ok(())
+}
+
+/// `logout(email)` and `logoutAll()`. The cache is written as login.rs
+/// writes it, under the same lock, so that a command that refreshes a token
+/// at the same moment does not bring an account back.
+fn logout(email: Option<&str>, all: bool, console: &mut Console) -> Result<(), Fail> {
+    let path = auth::cache_path()?;
+    if all {
+        // Nothing to lock when there is no file.
+        let _keeper = if std::fs::metadata(&path).is_ok() { Some(persist::Keeper::open(&path)?) } else { None };
+        console.log(match std::fs::remove_file(&path) {
+            Ok(()) => "Logged out all accounts. Token cache removed.",
+            Err(_) => "Already logged out (no cached tokens).",
+        });
+        return Ok(());
+    }
+    let client = match auth::config()? {
+        auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
+        auth::Config::Client(client) => client,
+    };
+    let mut cache = auth::Cache::read(&client)?;
+    let email = match (email.filter(|email| !email.is_empty()), cache.accounts()) {
+        (Some(email), _) => email.to_string(),
+        (None, []) => {
+            console.log("Already logged out (no cached tokens).");
+            return Ok(());
+        }
+        (None, [account]) => account.username.clone(),
+        (None, accounts) => {
+            console.log("Multiple accounts found. Specify one or use --all:");
+            for account in accounts {
+                console.log(&format!("  {}", account.username));
+            }
+            console.log("\nExample: onenote auth logout snomiao@snomiao.com");
+            console.log("         onenote auth logout --all");
+            return Ok(());
+        }
+    };
+    let wanted = auth::lower(&email)?;
+    let find = |cache: &auth::Cache| -> Result<Option<usize>, HandBack> {
+        for (at, account) in cache.accounts().iter().enumerate() {
+            if auth::lower(&account.username)? == wanted {
+                return Ok(Some(at));
+            }
+        }
+        Ok(None)
+    };
+    if find(&cache)?.is_some() {
+        let mut keeper = persist::Keeper::open(&path)?;
+        cache = auth::Cache::read(&client)?;
+        if let Some(at) = find(&cache)? {
+            let username = cache.accounts()[at].username.clone();
+            keeper.prepare()?;
+            cache.remove(at);
+            keeper.replace(&cache.to_text()).map_err(|_| HandBack)?;
+            persist::keep_file(&path);
+            console.log(&format!("Logged out {username}."));
+            return Ok(());
+        }
+    }
+    console.log(&format!("Account '{email}' not found. Logged-in accounts:"));
+    for account in cache.accounts() {
+        console.log(&format!("  {}", account.username));
     }
     Ok(())
 }

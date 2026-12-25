@@ -1,0 +1,68 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice": [
+    {
+      "status": 503,
+      "headers": {
+        "retry-after": "120"
+      },
+      "json": {
+        "error": "temporarily_unavailable",
+        "error_description": "AADSTS70008: temporarily_unavailable, says the stand-in.",
+        "error_codes": [
+          70008
+        ],
+        "timestamp": "2026-03-08 09:05:07Z",
+        "trace_id": "trace",
+        "correlation_id": "correlation"
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/devicecode": [
+    {
+      "json": {
+        "user_code": "PARITY123",
+        "device_code": "parity-dc-1",
+        "verification_uri": "https://login.example/device",
+        "expires_in": 900,
+        "interval": 1,
+        "message": "To sign in, use a web browser to open the page https://login.example/device and enter the code PARITY123 to authenticate."
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token device_code=parity-dc-1": [
+    {
+      "status": 400,
+      "json": {
+        "error": "authorization_pending",
+        "error_description": "AADSTS70008: authorization_pending, says the stand-in.",
+        "error_codes": [
+          70008
+        ],
+        "timestamp": "2026-03-08 09:05:07Z",
+        "trace_id": "trace",
+        "correlation_id": "correlation"
+      }
+    },
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000007
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 3600,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-7",
+        "refresh_token": "parity-rt-alice-7",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ]
+}

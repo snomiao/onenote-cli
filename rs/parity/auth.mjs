@@ -30,6 +30,18 @@
 //   alice-two-ats       alice with two access tokens that both fit
 //   alice-other-client  alice signed in with another client id
 //   alice-few-scopes    alice whose access token lacks Sites.Read.All
+//   alice-back-in-time  alice whose access token was cached in the future
+//   alice-other-names   alice-expired with every entry under another name of
+//                       the sign-in service (login.microsoftonline.com)
+//   alice-no-rt         alice-expired without a refresh token
+//   alice-family        alice-expired with a client id of Microsoft's own family
+//   alice-extras        alice-expired with fields and entries MSAL does not know
+//                       in every section, one more section, and numbers and
+//                       spaces written in ways of their own
+//   alice-other-scopes  alice-expired and a second access token, for Mail.Read
+//                       and User.Read only
+//   alice-guest         alice-expired, a guest in a second tenant as well
+//   spaced              the token cache with line breaks and indentation
 //   bad-cache           a token cache that is not JSON
 //   empty-cache         an empty token cache file
 
@@ -77,7 +89,7 @@ let cacheText;
 function addPerson(who, options = {}) {
   const p = PEOPLE[who];
   const client = options.client ?? CLIENT_ID;
-  const env = "login.windows.net";
+  const env = options.env ?? "login.windows.net";
   const homeId = `${p.oid}.${p.tid}`;
   const accountKey = `${homeId}-${env}-${p.tid}`.toLowerCase();
   const profile = { tenantId: p.tid, localAccountId: p.oid, name: p.name, isHomeTenant: true };
@@ -113,22 +125,27 @@ function addPerson(who, options = {}) {
       secret: `parity-at-${who}`,
       realm: p.tid,
       target,
-      cached_at: CACHED,
+      cached_at: options.cachedAt ?? CACHED,
       expires_on: options.expiresOn ?? FAR,
       extended_expires_on: options.expiresOn ?? FAR,
       ...(options.refreshOn ? { refresh_on: options.refreshOn } : {}),
       token_type: "Bearer",
     };
   }
-  cache.RefreshToken[`${homeId}-${env}-refreshtoken-${client}----`.toLowerCase()] = {
+  if (!options.noRt) cache.RefreshToken[`${homeId}-${env}-refreshtoken-${client}----`.toLowerCase()] = {
     home_account_id: homeId,
     environment: env,
     credential_type: "RefreshToken",
     client_id: client,
     secret: `parity-rt-${who}`,
   };
-  cache.AppMetadata[`appmetadata-${env}-${client}`] = { client_id: client, environment: env };
+  cache.AppMetadata[`appmetadata-${env}-${client}`] = { client_id: client, environment: env, ...(options.family ? { family_id: "1" } : {}) };
 }
+
+const EXPIRED = String(NOW - 3600);
+let spaces;
+let extraSection;
+let noMetadata = false;
 
 for (const item of what.split(",").filter(Boolean)) {
   switch (item) {
@@ -156,6 +173,48 @@ for (const item of what.split(",").filter(Boolean)) {
       break;
     case "alice-expired":
       addPerson("alice", { expiresOn: String(NOW - 3600) });
+      break;
+    case "bob-expired":
+      addPerson("bob", { expiresOn: EXPIRED });
+      break;
+    case "alice-back-in-time":
+      addPerson("alice", { cachedAt: String(NOW + 7200) });
+      break;
+    case "alice-other-names":
+      addPerson("alice", { expiresOn: EXPIRED, env: "login.microsoftonline.com" });
+      break;
+    case "alice-no-rt":
+      addPerson("alice", { expiresOn: EXPIRED, noRt: true });
+      break;
+    case "alice-family":
+      addPerson("alice", { expiresOn: EXPIRED, family: true });
+      break;
+    case "alice-other-scopes": {
+      addPerson("alice", { expiresOn: EXPIRED });
+      const [[key, token]] = Object.entries(cache.AccessToken);
+      const target = "Mail.Read User.Read";
+      cache.AccessToken[key.replace(/-notes\.read .*--$/, `-${target.toLowerCase()}--`)] = { ...token, target, secret: "parity-at-mail" };
+      const notShared = "Mail.Send openid profile";
+      cache.AccessToken[key.replace(/-notes\.read .*--$/, `-${notShared.toLowerCase()}--`)] = { ...token, target: notShared, secret: "parity-at-send" };
+      break;
+    }
+    case "alice-guest": {
+      addPerson("alice", { expiresOn: EXPIRED });
+      const [account] = Object.values(cache.Account);
+      account.tenantProfiles.push(JSON.stringify({ tenantId: "dddddddd-0000-4000-8000-00000000beef", localAccountId: "dddddddd-0000-4000-8000-00000000a11c", name: "Alice (guest)", isHomeTenant: false }));
+      break;
+    }
+    case "alice-extras": {
+      addPerson("alice", { expiresOn: EXPIRED });
+      for (const section of Object.values(cache)) for (const entry of Object.values(section)) Object.assign(entry, { x_note: "keep “me” / \\ é \u2028", x_list: [1, { b: null, a: true }], last_modification_time: "123" });
+      Object.values(cache.Account)[0].tenantProfiles[0] = Object.values(cache.Account)[0].tenantProfiles[0].replace(/,/g, ", ");
+      Object.values(cache.AccessToken)[0].refresh_on = EXPIRED;
+      noMetadata = true;
+      extraSection = { version: 3, big: 1e21, nested: { z: [] } };
+      break;
+    }
+    case "spaced":
+      spaces = 2;
       break;
     case "alice-near":
       addPerson("alice", { expiresOn: String(NOW + 120) });
@@ -188,6 +247,8 @@ for (const item of what.split(",").filter(Boolean)) {
 }
 
 if (config) fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify(config, null, 2));
+if (noMetadata) delete cache.AppMetadata;
+if (extraSection) Object.assign(cache, { Unknown: extraSection });
 const hasCache = Object.values(cache).some((section) => Object.keys(section).length > 0);
 if (cacheText !== undefined) fs.writeFileSync(path.join(dir, "msal-cache.json"), cacheText);
-else if (hasCache) fs.writeFileSync(path.join(dir, "msal-cache.json"), JSON.stringify(cache));
+else if (hasCache) fs.writeFileSync(path.join(dir, "msal-cache.json"), JSON.stringify(cache, null, spaces));

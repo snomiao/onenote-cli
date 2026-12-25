@@ -1,0 +1,13 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice": [
+    {
+      "drop": true
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/devicecode": [
+    {
+      "drop": true
+    }
+  ]
+}

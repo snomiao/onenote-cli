@@ -9,6 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
+import { useLoginBase } from "./login-base";
 
 // Auto-load .env.local from the package root (one level up from src/) when
 // running from a different working directory.
@@ -116,6 +117,7 @@ async function createPca(): Promise<PublicClientApplication> {
       },
     },
   });
+  useLoginBase(pca);
 
   return pca;
 }
@@ -256,6 +258,7 @@ export async function login(): Promise<string> {
   const freshPca = new PublicClientApplication({
     auth: { clientId: config.clientId, authority: config.authority },
   });
+  useLoginBase(freshPca);
   console.error("Opening browser for sign-in...");
   const result = await interactiveFlow(freshPca);
 

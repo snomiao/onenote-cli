@@ -1,0 +1,30 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/devicecode": [
+    {
+      "json": {
+        "user_code": "PARITY123",
+        "device_code": "parity-dc-1",
+        "verification_uri": "https://login.example/device",
+        "expires_in": 1,
+        "interval": 3,
+        "message": "To sign in, use a web browser to open the page https://login.example/device and enter the code PARITY123 to authenticate."
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token device_code=parity-dc-1": [
+    {
+      "status": 400,
+      "json": {
+        "error": "authorization_pending",
+        "error_description": "AADSTS70008: authorization_pending, says the stand-in.",
+        "error_codes": [
+          70008
+        ],
+        "timestamp": "2026-03-08 09:05:07Z",
+        "trace_id": "trace",
+        "correlation_id": "correlation"
+      }
+    }
+  ]
+}

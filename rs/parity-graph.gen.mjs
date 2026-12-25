@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the parity cases of the commands that talk to Microsoft Graph
-// (rs/src/commands.rs): rs/parity-graph.json, rs/parity-graph-handback.json
-// and what the stand-in for Graph answers, rs/parity/graph/*.json.
+// (rs/src/commands.rs) and to Microsoft's sign-in service (rs/src/login.rs):
+// rs/parity-graph.json, and what the stand-in for Graph answers, rs/parity/graph/*.json.
 //
 //   node rs/parity-graph.gen.mjs           # rewrite them
 //   node rs/parity-graph.gen.mjs --check   # fail if they are not what this file writes
@@ -14,8 +14,6 @@
 //     --rs "node rs/parity/graph.mjs rs/target/release/onenote-cli"
 //   node <rustify>/templates/parity/parity.mjs --cases rs/parity-graph.json \
 //     --rs "node rs/parity/graph.mjs rs/target/release/onenote-cli" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts
-//   node <rustify>/templates/parity/parity.mjs --cases rs/parity-graph-handback.json \
-//     --rs "node rs/parity/graph.mjs rs/target/release/onenote-cli" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts
 //
 // and on Linux and macOS the same cases on a terminal, with
 // rs/parity/terminal.py in front of both sides (`python3
@@ -26,12 +24,11 @@
 // src/graph-base.ts), and that answers from a file written here. The sign-in
 // is made up (rs/parity/auth.mjs: an invented client id, accounts and
 // tokens in the case's own empty HOME). With a valid made-up token the
-// TypeScript's MSAL takes it from the cache and asks nobody; the cases in
-// which it would go to Microsoft's sign-in service instead (a token that
-// has expired, or is due to be refreshed, or is not there) are in
-// rs/parity-graph-handback.json, which is only ever run with --handback:
-// there the binary alone runs, against a stand-in package, and must hand
-// each of them back before the JavaScript would have done anything.
+// TypeScript's MSAL takes it from the cache and asks nobody; where it asks
+// the sign-in service (a token that has expired, or is not there), the same
+// server answers in Microsoft's place (ONENOTE_LOGIN_BASE, src/login-base.ts),
+// and the token cache it leaves is compared byte for byte
+// (rs/parity/login-cache.mjs).
 //
 // The `after` lines compare what each side asked Graph (the stand-in's log:
 // method, address, Content-Type, the made-up token and the body, in the order
@@ -218,7 +215,6 @@ const AFTER = [`cat "${LOG}"`, "ls -A <CWD>", `node "<REPO>/rs/parity/files.mjs"
 const AFTER_AGAIN = [`sort -u "${LOG}"`, ...AFTER.slice(1)];
 
 const main = [];
-const handbackOnly = [];
 const YARGS = "a command line Rust does not read; yargs does";
 
 /**
@@ -227,7 +223,7 @@ const YARGS = "a command line Rust does not read; yargs does";
  * the list]), `again` that the binary hands it back after asking Graph (on
  * some system), `shows` directories whose files are compared as well.
  */
-function make(into, name, args, { sign = "config,alice", graph = "contoso", env = {}, files, setup = [], cache, again, shows, normalize, handback, skip } = {}) {
+function make(into, name, args, { sign = "config,alice", graph = "contoso", env = {}, files, setup = [], cache, again, shows, tokens, normalize, handback, skip } = {}) {
   const lines = ['sh "<REPO>/rs/parity/package.sh"'];
   if (sign) lines.push(`node "<REPO>/rs/parity/auth.mjs" "<HOME>" ${sign}`);
   if (cache) {
@@ -237,14 +233,14 @@ function make(into, name, args, { sign = "config,alice", graph = "contoso", env 
     lines.push(`node "<REPO>/rs/parity/notebooks-cache.mjs" write ${CACHE} ${minutes} "<REPO>/rs/parity/graph/${file}.json"`);
   }
   lines.push(...setup);
-  if ([...main, ...handbackOnly].some((c) => c.name === name)) throw new Error(`two cases are called ${name}`);
+  if (into.some((c) => c.name === name)) throw new Error(`two cases are called ${name}`);
   into.push({
     name,
     args,
     env: { ONENOTE_PARITY_GRAPH: `<REPO>/rs/parity/graph/${graph}.json`, ONENOTE_PARITY_GRAPH_LOG: LOG, ...env },
     ...(files ? { files } : {}),
     setup: lines,
-    after: [...(again ? AFTER_AGAIN : AFTER), ...(shows ? [`node "<REPO>/rs/parity/show.mjs" ${shows.map((dir) => `"${dir}"`).join(" ")}`] : [])],
+    after: [...(again ? AFTER_AGAIN : AFTER), ...(tokens ? ['node "<REPO>/rs/parity/login-cache.mjs" <HOME>'] : []), ...(shows ? [`node "<REPO>/rs/parity/show.mjs" ${shows.map((dir) => `"${dir}"`).join(" ")}`] : [])],
     ...(handback ? { handback } : {}),
     ...(normalize ? { normalize } : {}),
     ...(skip ? { skip } : {}),
@@ -252,8 +248,6 @@ function make(into, name, args, { sign = "config,alice", graph = "contoso", env 
 }
 const add = (name, args, options) => make(main, name, args, options);
 const back = (name, why, args, options) => make(main, name, args, { ...options, handback: why });
-/** A case whose TypeScript would go to Microsoft: only ever run with --handback. */
-const neverRun = (name, why, args, options) => make(handbackOnly, name, args, { ...options, handback: why });
 
 const FULL = { name: "full", list: NOTEBOOKS.map((n) => ({ id: n.id, displayName: n.displayName, webUrl: n.links?.oneNoteWebUrl?.href, lastModifiedDateTime: n.lastModifiedDateTime })) };
 const WITHOUT_WORK = { name: "without-work", list: FULL.list.filter((n) => n.displayName !== "Work") };
@@ -782,27 +776,168 @@ change("cp: 400", ["cp", "Work/Meetings", "Team Notes"], [[COPY, graphError(400,
 add("cp: between two places", ["cp", MEETINGS.id, "Work"], { graph: "reads" });
 add("cp: no such notebook", ["cp", "Work/Meetings", "Nope"], { graph: "reads" });
 
-// Never run against the TypeScript: its MSAL would ask Microsoft's sign-in
-// service for a token (or show the device code sign-in).
-const TO_MICROSOFT = "MSAL would ask Microsoft's sign-in service";
-neverRun("notebooks list: an access token that has expired", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-expired" });
-neverRun("notebooks list: an access token that expires in two minutes", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-near" });
-neverRun("notebooks list: an access token due to be refreshed", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-refresh-due" });
-neverRun("notebooks list: no access token", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-no-at" });
-neverRun("notebooks list: two access tokens that fit", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-two-ats" });
-neverRun("notebooks list: an access token of another client", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-other-client" });
-neverRun("notebooks list: an access token without every scope", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,alice-few-scopes" });
-neverRun("notebooks list: an empty token cache", TO_MICROSOFT, ["notebooks", "list"], { sign: "config,empty-cache" });
-neverRun("notebooks list: another client id in ONENOTE_CLIENT_ID", TO_MICROSOFT, ["notebooks", "list"], { env: { ONENOTE_CLIENT_ID: "99999999-8888-4777-8666-555555555555" } });
-neverRun("notebooks list: another authority", TO_MICROSOFT, ["notebooks", "list"], { sign: "config-authority,alice" });
-neverRun("ls Work: an access token that has expired", TO_MICROSOFT, ["ls", "Work"], { sign: "config,alice-expired" });
-neverRun("pages get: no access token", TO_MICROSOFT, ["pages", "get", RETRO.id], { sign: "config,alice-no-at" });
+// ── the sign-in ──────────────────────────────────────────────────────────────
+
+// What Microsoft's sign-in service answers, from the same stand-in.
+const TOKEN = "POST /login/common/oauth2/v2.0/token";
+const DEVICE_CODE = "POST /login/common/oauth2/v2.0/devicecode";
+const with_ = (field, value) => `${TOKEN} ${field}=${value}`;
+const ALICE_RT = with_("refresh_token", "parity-rt-alice");
+const DEVICE = with_("device_code", "parity-dc-1");
+const ALL_SCOPES = "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email";
+const WHO = {
+  alice: { oid: "aaaaaaaa-0000-4000-8000-00000000a11c", tid: "cccccccc-0000-4000-8000-00000000c0de", name: "Alice Example", preferred_username: "alice@contoso.example" },
+  bob: { oid: "00000000-0000-0000-0b0b-000000000b0b", tid: "9188040d-6c67-4c5b-b112-36a304b66dad", name: "Bob Example", preferred_username: "bob@outlook.example" },
+};
+const clientInfo = ({ oid, tid }) => Buffer.from(JSON.stringify({ uid: oid, utid: tid })).toString("base64url");
+/** Tokens for `who`, numbered; `more` replaces fields (undefined: leaves them out), `claims` those of the ID token. */
+const tokensFor = (who, n = 2, more = {}, claims = {}) => ({
+  ...(claims ? { claims: { ...WHO[who], sub: `sub-${who}`, ver: "2.0", iat: 1765000000 + n, ...claims } } : {}),
+  json: { token_type: "Bearer", scope: ALL_SCOPES, expires_in: 3600, ext_expires_in: 3600, access_token: `parity-at-${who}-${n}`, refresh_token: `parity-rt-${who}-${n}`, client_info: clientInfo(WHO[who]), ...more },
+});
+const refused = (error, more = {}, status = 400, headers) => ({ status, ...(headers ? { headers } : {}), json: { error, error_description: `AADSTS70008: ${error}, says the stand-in.`, error_codes: [70008], timestamp: "2026-03-08 09:05:07Z", trace_id: "trace", correlation_id: "correlation", ...more } });
+const enterCode = { json: { user_code: "PARITY123", device_code: "parity-dc-1", verification_uri: "https://login.example/device", expires_in: 900, interval: 1, message: "To sign in, use a web browser to open the page https://login.example/device and enter the code PARITY123 to authenticate." } };
+const PENDING = refused("authorization_pending");
+
+/**
+ * A case with a sign-in: `answers` are the service's ([key, reply or
+ * replies]), beside the scenery `on`. Without one, a refresh is refused and
+ * so is a device code.
+ */
+function signsIn(name, args, answers, { sign = "config,alice-expired", on = "reads", handback, ...options } = {}) {
+  const file = `sign-in-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}`;
+  if (SCENES[file]) throw new Error(`two sceneries are called ${file}`);
+  SCENES[file] = { ...SCENES[on], ...Object.fromEntries(answers.map(([key, reply]) => [key, [].concat(reply)])) };
+  make(main, `sign-in: ${name}`, args, { sign, graph: file, tokens: true, handback, ...options });
+}
+const LIST = ["notebooks", "list"];
+const REFRESHED = [[ALICE_RT, [tokensFor("alice"), refused("invalid_grant")]]];
+const again = (n, reply) => [with_("refresh_token", `parity-rt-alice-${n}`), reply];
+
+// The refresh token is traded in, and the cache is the one MSAL writes.
+signsIn("an access token that has expired", LIST, REFRESHED);
+signsIn("an access token that expires in two minutes", LIST, REFRESHED, { sign: "config,alice-near" });
+signsIn("no access token", LIST, REFRESHED, { sign: "config,alice-no-at" });
+signsIn("no access token, one page", ["pages", "get", RETRO.id], REFRESHED, { sign: "config,alice-no-at" });
+signsIn("an access token without every scope", LIST, REFRESHED, { sign: "config,alice-few-scopes" });
+signsIn("an access token from the future", LIST, REFRESHED, { sign: "config,alice-back-in-time" });
+signsIn("a good token is left alone", LIST, REFRESHED, { sign: "config,alice" });
+signsIn("a second account stays", LIST, REFRESHED, { sign: "config,alice-expired,bob" });
+signsIn("the first account is the one", LIST, REFRESHED, { sign: "config,bob,alice-expired" });
+signsIn("both have expired", LIST, [...REFRESHED, [with_("refresh_token", "parity-rt-bob"), tokensFor("bob")]], { sign: "config,bob-expired,alice-expired" });
+signsIn("tokens of another client stay", LIST, REFRESHED, { sign: "config,alice-other-client,alice-expired" });
+signsIn("what MSAL does not know stays", LIST, REFRESHED, { sign: "config,alice-extras,bob" });
+signsIn("a cache with line breaks", LIST, REFRESHED, { sign: "config,alice-expired,spaced" });
+signsIn("a guest in another tenant", LIST, REFRESHED, { sign: "config,alice-guest" });
+signsIn("an account under another name of the service", LIST, REFRESHED, { sign: "config,alice-other-names" });
+signsIn("other access tokens, one with a scope in common", LIST, REFRESHED, { sign: "config,alice-other-scopes" });
+signsIn("the client id from ONENOTE_CLIENT_ID", LIST, REFRESHED, { sign: "alice-expired", env: { ONENOTE_CLIENT_ID: "11111111-2222-4333-8444-555555555555" } });
+signsIn("a cache only its owner can read", LIST, REFRESHED, { setup: ["chmod 600 <HOME>/.onenote-cli/msal-cache.json"] });
+signsIn("a cache everyone can write", LIST, REFRESHED, { setup: ["chmod 666 <HOME>/.onenote-cli/msal-cache.json"] });
+signsIn("a cache that is a link", LIST, REFRESHED, { setup: ["mkdir <HOME>/elsewhere", "mv <HOME>/.onenote-cli/msal-cache.json <HOME>/elsewhere/tokens", "ln -s ../elsewhere/tokens <HOME>/.onenote-cli/msal-cache.json"], skip: { win32: "Git Bash's ln -s copies the file" } });
+
+// Once for a command, whatever the command asks Graph.
+signsIn("ls Work", ["ls", "Work"], REFRESHED);
+signsIn("read", ["read", "Work/Meetings/Retro"], REFRESHED);
+signsIn("rm with the sha", ["rm", "Work/Meetings/Retro", "--sha", SHA], REFRESHED, { on: "rm-a-308-is-followed" });
+signsIn("notebooks create", ["notebooks", "create", "New one"], REFRESHED, { on: "notebooks-create" });
+signsIn("cp", ["cp", "Work/Meetings", "Team Notes"], REFRESHED, { on: "cp" });
+signsIn("the command fails", ["notebooks", "get", "Nope"], REFRESHED);
+signsIn("Graph refuses the new token", LIST, REFRESHED, { on: "status-401" });
+signsIn("Graph answers no JSON", LIST, REFRESHED, { on: "not-json", again: true, handback: "fetch's own words; the JavaScript finds the new token in the cache" });
+
+// What the service may answer.
+signsIn("no new refresh token", LIST, [[ALICE_RT, tokensFor("alice", 2, { refresh_token: undefined })]]);
+signsIn("no ID token", LIST, [[ALICE_RT, tokensFor("alice", 2, {}, null)]]);
+signsIn("the scopes are not said", LIST, [[ALICE_RT, tokensFor("alice", 2, { scope: undefined })]]);
+signsIn("the scopes in another order and case", LIST, [[ALICE_RT, tokensFor("alice", 2, { scope: ` ${ALL_SCOPES.toUpperCase().split(" ").reverse().join("  ")} EMAIL` })]]);
+signsIn("fewer scopes: asked again for every request", ["ls", "Work"], [
+  [ALICE_RT, [tokensFor("alice", 2, { scope: "Notes.ReadWrite Files.Read" }), refused("invalid_grant")]],
+  ...[2, 3, 4, 5, 6].map((n) => again(n, tokensFor("alice", n + 1, { scope: "Notes.ReadWrite Files.Read" }))),
+]);
+signsIn("a token for one minute: asked again for every request", ["ls", "Work"], [
+  [ALICE_RT, [tokensFor("alice", 2, { expires_in: 60 }), refused("invalid_grant")]],
+  ...[2, 3, 4, 5, 6].map((n) => again(n, tokensFor("alice", n + 1, { expires_in: 60 }))),
+]);
+signsIn("times as text, and one to refresh at", LIST, [[ALICE_RT, tokensFor("alice", 2, { expires_in: "86400", ext_expires_in: "86400 s", refresh_in: "43200" })]]);
+signsIn("no extended time", LIST, [[ALICE_RT, tokensFor("alice", 2, { ext_expires_in: undefined, refresh_token_expires_in: 7776000 })]]);
+signsIn("fields nobody asked for", LIST, [[ALICE_RT, tokensFor("alice", 2, { key_id: "k", x: { y: 1 }, token_type: "bearer" })]]);
+signsIn("a new name in the ID token", LIST, [[ALICE_RT, tokensFor("alice", 2, {}, { name: "Alice Beispiel-Żółć", preferred_username: "alice@new.example" })]]);
+signsIn("an ID token of another tenant", LIST, [[ALICE_RT, tokensFor("alice", 2, {}, { tid: "dddddddd-0000-4000-8000-00000000beef", oid: "dddddddd-0000-4000-8000-00000000a11c" })]]);
+signsIn("a client id that joined a family", LIST, [[ALICE_RT, tokensFor("alice", 2, { foci: "1" })]]);
+signsIn("tokens of somebody who is not signed in", LIST, [[ALICE_RT, tokensFor("bob")]]);
+
+// The service refuses, and the device-code sign-in follows.
+const SIGN_IN_AGAIN = [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, tokensFor("alice", 7)]]];
+signsIn("refused, then signed in with a code", LIST, SIGN_IN_AGAIN);
+signsIn("refused, then signed in with a code, for ls Work", ["ls", "Work"], SIGN_IN_AGAIN, { sign: "config,alice-extras,bob" });
+signsIn("refused, and somebody else signs in", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, tokensFor("bob")]]]);
+signsIn("refused, and the code before a change", ["notebooks", "create", "New one"], SIGN_IN_AGAIN, { on: "notebooks-create" });
+signsIn("refused, and what pages content says first", ["pages", "content", "Work/Meetings/Retro"], SIGN_IN_AGAIN);
+signsIn("refused with a suberror", LIST, [[ALICE_RT, refused("invalid_grant", { suberror: "bad_token" })], ...SIGN_IN_AGAIN]);
+signsIn("refused at length", LIST, [[ALICE_RT, refused("x".repeat(400))], ...SIGN_IN_AGAIN]);
+signsIn("refused in another shape", LIST, [[ALICE_RT, { status: 400, json: { error_description: "No \"error\"" } }], ...SIGN_IN_AGAIN]);
+signsIn("tokens, and a word of trouble with them", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, tokensFor("alice", 7, { error_description: "No \"error\"", error_codes: [1, 2] })]]]);
+signsIn("refused with a web page", LIST, [[ALICE_RT, { status: 502, body: "<html>" }], ...SIGN_IN_AGAIN]);
+signsIn("a web page for tokens", LIST, [[ALICE_RT, { body: "<html>" }], ...SIGN_IN_AGAIN]);
+signsIn("a redirect for tokens", LIST, [[ALICE_RT, { status: 307, headers: { location: "/login/elsewhere" } }], ...SIGN_IN_AGAIN]);
+signsIn("the refresh is dropped", LIST, [[ALICE_RT, { drop: true }], ...SIGN_IN_AGAIN]);
+signsIn("the refresh is told to wait", LIST, [[ALICE_RT, refused("temporarily_unavailable", {}, 503, { "retry-after": "120" })], ...SIGN_IN_AGAIN]);
+signsIn("the code is refused", LIST, []);
+signsIn("the code is refused, in German", LIST, [], { env: { LANG: "de_DE.UTF-8" } });
+signsIn("nobody answers", LIST, [[ALICE_RT, { drop: true }], [DEVICE_CODE, { drop: true }]]);
+signsIn("the sign-in service cannot be reached", LIST, [], { env: { ONENOTE_LOGIN_BASE: "http://127.0.0.1:9" } });
+signsIn("the code has to wait", LIST, [[DEVICE_CODE, refused("temporarily_unavailable", { error_codes: [90033, 7] }, 429, { "retry-after": "30" })]]);
+signsIn("the code has to wait, and no word of why", LIST, [[DEVICE_CODE, { status: 500, json: {} }]]);
+signsIn("the user says no", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, refused("authorization_declined")]]]);
+signsIn("the code runs out", LIST, [[DEVICE_CODE, { json: { ...enterCode.json, expires_in: 1, interval: 3 } }], [DEVICE, PENDING]]);
+signsIn("the question for the code is dropped", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, { drop: true }]]]);
+signsIn("the question for the code has to wait", LIST, [[DEVICE_CODE, enterCode], [DEVICE, refused("authorization_pending", { error_codes: [90033] }, 429, { "retry-after": "1" })]]);
+signsIn("the question for the code may wait", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [refused("authorization_pending", {}, 400, { "retry-after": "30" }), tokensFor("alice", 7)]]]);
+
+// Not refreshed by the binary, which finds that out before it asks anybody.
+const NOT_REFRESHED = "a token cache the binary does not refresh from";
+signsIn("no refresh token", LIST, SIGN_IN_AGAIN, { sign: "config,alice-no-rt", handback: NOT_REFRESHED });
+signsIn("nobody is signed in", LIST, SIGN_IN_AGAIN, { sign: "config,empty-cache", handback: NOT_REFRESHED });
+signsIn("no token cache at all", LIST, SIGN_IN_AGAIN, { sign: "config", handback: NOT_REFRESHED });
+signsIn("an account of another client", LIST, SIGN_IN_AGAIN, { sign: "config,alice-other-client", handback: NOT_REFRESHED });
+signsIn("another client id in ONENOTE_CLIENT_ID", LIST, SIGN_IN_AGAIN, { sign: "config,alice", env: { ONENOTE_CLIENT_ID: "99999999-8888-4777-8666-555555555555" }, handback: NOT_REFRESHED });
+signsIn("two access tokens that fit", LIST, REFRESHED, { sign: "config,alice-two-ats", handback: NOT_REFRESHED });
+signsIn("a client id of a family", LIST, REFRESHED, { sign: "config,alice-family", handback: NOT_REFRESHED });
+signsIn("an account in MSAL's format before tenant profiles", LIST, REFRESHED, { sign: "config,alice-outdated", handback: NOT_REFRESHED });
+signsIn("another authority", LIST, [], { sign: "config-authority,alice", handback: NOT_REFRESHED });
+signsIn("a good token that is due to be refreshed", LIST, REFRESHED, { sign: "config,alice-refresh-due", again: true, handback: "MSAL refreshes it behind the command's back" });
+signsIn("FORCE_COLOR", LIST, REFRESHED, { env: { FORCE_COLOR: "1" }, handback: "an error would not be printed here, and after the refresh there is no way back" });
+
+// auth logout
+const LOGOUT = ["auth", "logout"];
+const logout = (name, args, options = {}) => add(`auth logout: ${name}`, args, { tokens: true, ...options });
+logout("the only account", LOGOUT);
+logout("by its address", [...LOGOUT, "alice@contoso.example"], { sign: "config,alice,bob" });
+logout("by its address in capitals", [...LOGOUT, "BOB@Outlook.example"], { sign: "config,alice,bob" });
+logout("two accounts and no address", LOGOUT, { sign: "config,alice,bob" });
+logout("an address that is not there", [...LOGOUT, "carol@contoso.example"], { sign: "config,alice,bob" });
+logout("an address, and nobody signed in", [...LOGOUT, "carol@contoso.example"], { sign: "config" });
+logout("nobody signed in", LOGOUT, { sign: "config" });
+logout("an empty token cache", LOGOUT, { sign: "config,empty-cache" });
+logout("tokens of two clients", LOGOUT, { sign: "config,alice-other-client,alice" });
+logout("what MSAL does not know stays", [...LOGOUT, "alice@contoso.example"], { sign: "config,alice-extras,bob,spaced" });
+logout("a guest in another tenant", [...LOGOUT, "alice@contoso.example"], { sign: "config,alice-guest,bob" });
+logout("no address, and a guest in another tenant", LOGOUT, { sign: "config,alice-guest" });
+logout("under another name of the service", LOGOUT, { sign: "config,alice-other-names" });
+logout("--all", [...LOGOUT, "--all"], { sign: "config,alice,bob" });
+logout("--all and an address", [...LOGOUT, "--all", "bob@outlook.example"], { sign: "config,alice,bob" });
+logout("--all, nobody signed in", [...LOGOUT, "--all"], { sign: "config" });
+logout("--all, without a configuration", [...LOGOUT, "--all"], { sign: "alice" });
+logout("--all, a token cache that is not JSON", [...LOGOUT, "--all"], { sign: "config,bad-cache" });
+make(main, "auth logout: the placeholder client id", LOGOUT, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+back("auth logout: an address that is not ASCII", "lower case is left to bun", [...LOGOUT, "ALICE@CONTOSO.ÉXAMPLE"], { tokens: true });
+back("auth logout: a token cache that is not JSON", "MSAL reads it as empty; not reproduced", LOGOUT, { sign: "config,bad-cache", tokens: true });
 
 // ── output ───────────────────────────────────────────────────────────────────
 
 const spec = (cases) => ({ env: { ONENOTE_CLI_PACKAGE_ROOT: "<HOME>/pkg", TZ: "UTC" }, normalize: [["\r\r\n", "\r\n"]], cases });
 write(path.join(HERE, "parity-graph.json"), spec(main));
-write(path.join(HERE, "parity-graph-handback.json"), spec(handbackOnly));
 // A scenery is written as what it has beside another one (graph.mjs reads
 // `extends`).
 for (const [name, scenery] of Object.entries(SCENES)) {
@@ -815,7 +950,6 @@ const mode = process.argv[2];
 if (mode === "--list") {
   const who = (c) => (typeof c.handback === "string" ? "js" : c.handback ? `rust except ${Object.keys(c.handback).join(", ")}` : "rust");
   for (const c of main) console.log(`${who(c)}\t${c.name}`);
-  for (const c of handbackOnly) console.log(`js (never run)\t${c.name}`);
 } else if (mode === "--check") {
   const stale = [];
   for (const [file, content] of outputs) if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== content) stale.push(path.relative(path.dirname(HERE), file));
@@ -832,5 +966,5 @@ if (mode === "--list") {
   fs.rmSync(GRAPH_DIR, { recursive: true, force: true });
   fs.mkdirSync(GRAPH_DIR, { recursive: true });
   for (const [file, content] of outputs) fs.writeFileSync(file, content);
-  console.log(`${main.length} cases (${main.filter((c) => typeof c.handback !== "string").length} for Rust), ${handbackOnly.length} handed back only, ${Object.keys(SCENES).length} sceneries`);
+  console.log(`${main.length} cases (${main.filter((c) => typeof c.handback !== "string").length} for Rust), ${Object.keys(SCENES).length} sceneries`);
 }

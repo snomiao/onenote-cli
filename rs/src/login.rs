@@ -1,0 +1,503 @@
+//! A new access token from Microsoft's sign-in service, as MSAL gets one for
+//! `getAccessToken()` in src/auth.ts (`acquireTokenSilent`, then
+//! `deviceCodeFlow`).
+//!
+//! When the access token in the cache has expired, the refresh token is
+//! traded in for a new one, and what the service answers is written into the
+//! cache. The service may answer with a new refresh token and stop taking the
+//! old one. So once that request is sent, the command must not go to the
+//! JavaScript any more, which would read the old one from the file, until
+//! the new one is in the file (`unsaved`). Everything that can hand back is
+//! settled before: the refresh token, the file and the disk (persist.rs), and
+//! that an error can be printed here.
+//!
+//! Therefore a refusal ends here too. The TypeScript then starts the
+//! device-code sign-in: it shows a code to be typed in at Microsoft's site,
+//! and asks the service every few seconds whether that was done. So does
+//! this. Both leave the cache alone when it comes to nothing.
+//!
+//! The requests go to one fixed address, https://login.microsoftonline.com
+//! (`LOGIN`), over TLS, follow no redirect, and are the ones msal-node 2.16
+//! sends, field by field (rs/parity/graph.mjs writes them down and the cases
+//! compare). No token is ever in a message, an argument or the environment.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use crate::auth::{self, Cache, Found, Token};
+use crate::console::{self, Errors};
+use crate::graph::{Fail, Res};
+use crate::json::{self, Json, Object};
+use crate::persist::{self, Keeper, Shield};
+use crate::render::encode_uri_component;
+use crate::HandBack;
+
+/// Where the sign-in service is, and what is below it.
+const LOGIN: &str = "https://login.microsoftonline.com";
+const TOKEN: &str = "/common/oauth2/v2.0/token";
+const DEVICE_CODE: &str = "/common/oauth2/v2.0/devicecode";
+
+/// The version of @azure/msal-node whose requests these are (bun.lock).
+const MSAL_NODE: &str = "2.16.3";
+
+/// `ApiId` of msal-node: what the service is told the program has called.
+const SILENT: &str = "62";
+const DEVICE: &str = "671";
+
+/// Set from just before a refresh token (or a device code) is sent until
+/// what came for it is in the cache file.
+static UNSAVED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the cache file may be out of date: the JavaScript must not be
+/// started, as it would go by the file.
+pub fn unsaved() -> bool {
+    UNSAVED.load(Ordering::SeqCst)
+}
+
+/// What a command ends with that could not be finished here, where it can no
+/// longer be handed back.
+pub const STOPPED: &str = "The sign-in was renewed or refused while this command ran, and the command cannot go on from here. Run it again.";
+
+/// A text the command prints on stderr before it asks for a token, so that
+/// it stays before the message of a sign-in (see `say_first`).
+static FIRST: Mutex<Option<String>> = Mutex::new(None);
+
+/// Has `text` printed before the message of a device-code sign-in, if there
+/// is one. `take_first` gives it back if it was not needed.
+pub fn say_first(text: &str) {
+    *FIRST.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(text.to_string());
+}
+
+pub fn take_first() -> Option<String> {
+    FIRST.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take()
+}
+
+/// `loginBase()`: ONENOTE_LOGIN_BASE in the form ONENOTE_GRAPH_BASE has (only
+/// `http://127.0.0.1:<port>`), otherwise the service itself. Only the parity
+/// tests set it.
+fn base() -> Result<String, HandBack> {
+    match std::env::var("ONENOTE_LOGIN_BASE") {
+        Ok(value) if crate::graph::taken(&value) => Ok(value),
+        Ok(_) | Err(std::env::VarError::NotPresent) => Ok(LOGIN.to_string()),
+        Err(std::env::VarError::NotUnicode(_)) => Err(HandBack),
+    }
+}
+
+/// `getAccessToken()`. `printable`: whether an error of the command would be
+/// printed here; without that no request is made.
+pub fn token(client: &str, printable: bool) -> Res<Token> {
+    let cache = Cache::read(client)?;
+    if let Found::Good(token) = cache.access_token()? {
+        return Ok(token);
+    }
+    if !printable || cfg!(not(feature = "net")) {
+        return Err(Fail::HandBack);
+    }
+    let errors = console::errors()?;
+    let service = Service { base: base()?, client: client.to_string() };
+    cache.refresh_token()?;
+
+    let path = auth::cache_path()?;
+    let mut keeper = Keeper::open(&path)?;
+    // Another command may have refreshed it while this one waited for the
+    // lock.
+    let cache = Cache::read(client)?;
+    let why = match cache.access_token()? {
+        Found::Good(token) => return Ok(token),
+        Found::Stale(why) => why,
+    };
+    let (secret, home) = cache.refresh_token()?;
+    let (secret, home) = (secret.to_string(), home.to_string());
+    keeper.prepare()?;
+
+    let shield = Shield::new();
+    let asked_at = auth::now();
+    let id = guid()?;
+    UNSAVED.store(true, Ordering::SeqCst);
+    let refused = match service.refresh(&id, &secret, &home, why, &shield) {
+        Reply::Tokens(answer) => {
+            let token = keep(&mut keeper, &path, cache, &answer, asked_at, Some(&home), errors);
+            drop(keeper);
+            drop(shield);
+            return token;
+        }
+        Reply::Refused { name, .. } => name,
+        Reply::Lost => "network_error".to_string(),
+    };
+    drop(keeper);
+    drop(shield);
+    service.device_code(&path, &Refusal { id, error: refused }, errors)
+}
+
+/// Puts an answer with tokens into the cache file, and gives the access
+/// token. `cache` is the file as it was before the request.
+fn keep(keeper: &mut Keeper, path: &std::path::Path, cache: Cache, answer: &Object, asked_at: u64, refreshed: Option<&str>, errors: Errors) -> Res<Token> {
+    let client = cache.client().to_string();
+    // As MSAL does, the file is read again: the TypeScript may have written
+    // it in the meantime. It may also be writing it right now.
+    let mut latest = Err(HandBack);
+    for _ in 0..40 {
+        // Gone: every account was signed out.
+        if matches!(std::fs::symlink_metadata(path), Err(error) if error.kind() == std::io::ErrorKind::NotFound) {
+            latest = Ok(None);
+            break;
+        }
+        latest = Cache::read(&client).map(Some);
+        if matches!(&latest, Ok(Some(cache)) if !cache.is_empty()) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    // What cannot be read any more is replaced by what was there before.
+    let latest = match latest {
+        Ok(Some(latest)) if !latest.is_empty() => Some(latest),
+        Ok(None) => None,
+        _ => Some(cache),
+    };
+    let mut once = false;
+    if let Some(mut cache) = latest {
+        // (An account that was signed out in the meantime stays so. MSAL
+        // writes the file all the same.)
+        let stored = cache.store(answer, asked_at, refreshed).is_ok();
+        match keeper.replace(&cache.to_text()) {
+            Ok(()) => {
+                persist::keep_file(path);
+                once = !matches!(cache.again().and_then(|cache| cache.access_token()), Ok(Found::Good(token)) if Some(token.secret.as_str()) == answer.get("access_token").and_then(Json::as_str));
+                if stored {
+                    UNSAVED.store(false, Ordering::SeqCst);
+                }
+            }
+            Err(error) => say(errors, &format!("The sign-in was renewed, but could not be saved in {}: {error}\nIf the next command asks you to sign in, that is why.", keeper.path().display())),
+        }
+    }
+    let secret = answer.get("access_token").and_then(Json::as_str).unwrap_or("");
+    if !auth::sendable(secret) {
+        return Err(Fail::HandBack);
+    }
+    let mut token = Token::new(secret.to_string(), auth::expiry(answer, asked_at));
+    token.once = once;
+    Ok(token)
+}
+
+/// `console.error(text)`, at once.
+fn say(errors: Errors, text: &str) {
+    use std::io::Write;
+    let mut stream = std::io::stderr().lock();
+    let _ = stream.write_all(console::error_text(errors, text).as_bytes()).and_then(|()| stream.flush());
+}
+
+/// What the service said to a request for tokens.
+enum Reply {
+    Tokens(Object),
+    /// No tokens: what MSAL calls that in the next request, and the message
+    /// of the error it makes of it.
+    Refused { name: String, message: String },
+    /// No answer.
+    Lost,
+}
+
+/// An answer: always an object, as in MSAL, which makes one of a body that
+/// is not JSON.
+struct Answer {
+    status: u16,
+    body: Object,
+}
+
+/// A refresh that was refused.
+struct Refusal {
+    id: String,
+    error: String,
+}
+
+struct Service {
+    base: String,
+    client: String,
+}
+
+/// `x-client-OS` and `x-client-CPU`: node's `process.platform` and
+/// `process.arch`.
+fn machine() -> (&'static str, &'static str) {
+    let os = match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    };
+    let cpu = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    (os, cpu)
+}
+
+/// A random GUID, which names a request in the service's logs.
+fn guid() -> Result<String, HandBack> {
+    let mut bytes = [0u8; 16];
+    getrandom::getrandom(&mut bytes).map_err(|_| HandBack)?;
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]))
+}
+
+/// `x-client-last-telemetry`: the request that failed before, if one did.
+/// MSAL leaves out what would make the field longer than 330 characters.
+fn last_telemetry(refusal: Option<&Refusal>) -> String {
+    match refusal {
+        None => "5|0|||0,0".to_string(),
+        Some(Refusal { id, error }) if SILENT.len() + id.len() + json::js_len(error) + 3 < 330 => format!("5|0|{SILENT},{id}|{error}|1,0"),
+        Some(_) => "5|0|||1,1".to_string(),
+    }
+}
+
+impl Service {
+    fn scope(&self) -> String {
+        encode_uri_component(&auth::SCOPES.iter().chain(&auth::OIDC_DEFAULT_SCOPES).copied().collect::<Vec<_>>().join(" "))
+    }
+
+    /// The fields that say who asks.
+    fn library(&self, api: &str, why: u8, refusal: Option<&Refusal>) -> String {
+        let (os, cpu) = machine();
+        format!(
+            "client_info=1&x-client-SKU=msal.js.node&x-client-VER={MSAL_NODE}&x-client-OS={os}&x-client-CPU={cpu}&x-ms-lib-capability=retry-after, h429&x-client-current-telemetry=5|{api},{why},,,|,&x-client-last-telemetry={}",
+            last_telemetry(refusal)
+        )
+    }
+
+    /// Trades the refresh token of the account `home` in.
+    fn refresh(&self, id: &str, secret: &str, home: &str, why: u8, shield: &Shield) -> Reply {
+        let body = format!(
+            "client_id={}&scope={}&grant_type=refresh_token&{}&refresh_token={}",
+            encode_uri_component(&self.client),
+            self.scope(),
+            self.library(SILENT, why, None),
+            encode_uri_component(secret)
+        );
+        // `buildClientInfoFromHomeAccountId`
+        let mut parts = home.split('.');
+        let mailbox = format!("Oid:{}@{}", parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+        match self.post(&format!("{TOKEN}?client-request-id={id}"), &body, Some(&mailbox), Some(shield)) {
+            None => Reply::Lost,
+            Some(answer) => tokens(answer),
+        }
+    }
+
+    /// `deviceCodeFlow(pca)`, after a refresh that was refused.
+    fn device_code(&self, path: &std::path::Path, refusal: &Refusal, errors: Errors) -> Res<Token> {
+        let network = || Fail::Error("network_error: Network request failed".into());
+        let start = self.post(DEVICE_CODE, &format!("scope={}&client_id={}", self.scope(), encode_uri_component(&self.client)), None, None).ok_or_else(network)?;
+        // The callback prints what the service wants the user to read.
+        if let Some(first) = take_first() {
+            say(errors, &first);
+        }
+        let text = |name: &str| start.body.get(name).map_or("undefined".to_string(), Json::to_text);
+        say(errors, &text("message"));
+        let copied = start.body.get("user_code").and_then(Json::as_str).map(|code| copy(code.to_string(), errors));
+        let done = self.poll(&start, &text("device_code"), path, refusal, errors);
+        if let Some(copied) = copied {
+            let _ = copied.join();
+        }
+        done
+    }
+
+    /// `acquireTokenWithDeviceCode`: asks until the user has signed in.
+    fn poll(&self, start: &Answer, code: &str, path: &std::path::Path, refusal: &Refusal, errors: Errors) -> Res<Token> {
+        let number = |name: &str| match start.body.get(name) {
+            Some(Json::Num(n)) => Some(*n),
+            _ => None,
+        };
+        let ends = number("expires_in").map(|seconds| auth::now() as f64 + seconds);
+        // (Without an interval MSAL would ask without a pause.)
+        let interval = Duration::from_secs_f64(number("interval").unwrap_or(5.0).clamp(0.0, 3600.0));
+        let id = guid().map_err(|_| Fail::Error(STOPPED.into()))?;
+        let body = format!(
+            "scope={}&client_id={}&grant_type=device_code&device_code={}&client-request-id={id}&{}",
+            self.scope(),
+            encode_uri_component(&self.client),
+            encode_uri_component(code),
+            self.library(DEVICE, 0, Some(refusal))
+        );
+        let asked_at = auth::now();
+        let mut throttled = throttle(start);
+        loop {
+            if ends.is_some_and(|ends| auth::now() as f64 > ends) {
+                return Err(Fail::Error("device_code_expired: Device code is expired.".into()));
+            }
+            if let Some(Throttle { until, message }) = throttled.take() {
+                if std::time::SystemTime::now() <= until {
+                    return Err(Fail::Error(message));
+                }
+            }
+            let shield = Shield::new();
+            let Some(answer) = self.post(&format!("{TOKEN}?client-request-id={id}"), &body, None, Some(&shield)) else {
+                return Err(Fail::Error("network_error: Network request failed".into()));
+            };
+            throttled = throttle(&answer);
+            // Only `error` counts here, whatever it is.
+            match answer.body.get("error").filter(|error| error.truthy()) {
+                Some(Json::Str(error)) if error == "authorization_pending" => {
+                    drop(shield);
+                    std::thread::sleep(interval);
+                }
+                Some(error) => {
+                    return Err(Fail::Error(format!(
+                        "post_request_failed: Post request failed from the network, could be a 4xx/5xx or a network unavailability. Please check the exact error code for details. {}",
+                        error.to_text()
+                    )))
+                }
+                None => {
+                    let tokens = match tokens(answer) {
+                        Reply::Tokens(tokens) => tokens,
+                        Reply::Refused { message, .. } => return Err(Fail::Error(message)),
+                        Reply::Lost => return Err(Fail::Error("network_error: Network request failed".into())),
+                    };
+                    // The lock and the room, now that they are needed.
+                    let stop = |_| Fail::Error("The sign-in could not be saved. Run `onenote auth login` to sign in.".into());
+                    let mut keeper = Keeper::open(path).map_err(stop)?;
+                    keeper.prepare().map_err(stop)?;
+                    let cache = Cache::read(&self.client).map_err(stop)?;
+                    return keep(&mut keeper, path, cache, &tokens, asked_at, None, errors);
+                }
+            }
+        }
+    }
+
+    /// `sendPostRequestAsync`: `None` without an answer.
+    #[cfg(feature = "net")]
+    fn post(&self, path: &str, body: &str, mailbox: Option<&str>, shield: Option<&Shield>) -> Option<Answer> {
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .max_redirects_will_error(false)
+            .https_only(self.base == LOGIN)
+            .proxy(None)
+            .user_agent(concat!("onenote-cli/", env!("CARGO_PKG_VERSION")))
+            .timeout_global(Some(Duration::from_secs(120)))
+            .build()
+            .new_agent();
+        let mut request = agent.post(format!("{}{path}", self.base)).header("Content-Type", "application/x-www-form-urlencoded;charset=utf-8");
+        if let Some(mailbox) = mailbox {
+            request = request.header("X-AnchorMailbox", mailbox);
+        }
+        let mut response = request.send(body).ok()?;
+        if let Some(shield) = shield {
+            shield.hold();
+        }
+        let status = response.status().as_u16();
+        let bytes = response.body_mut().with_config().limit(16 * 1024 * 1024).read_to_vec().ok()?;
+        let body = match json::parse_any(&String::from_utf8_lossy(&bytes)) {
+            Ok(Json::Obj(body)) => body,
+            // `parseBody` makes an error of it. (Its text also has the
+            // answer's headers, which are left out here.)
+            _ => {
+                let (error, whose) = match status {
+                    400..=499 => ("client_error", "A client"),
+                    500..=599 => ("server_error", "A server"),
+                    _ => ("unknown_error", "An unknown"),
+                };
+                let mut body = Object::new();
+                body.set("error", json::string(error));
+                body.set("error_description", json::string(&format!("{whose} error occured.\nHttp status code: {status}\nHttp status message: {}", response.status().canonical_reason().unwrap_or("Unknown"))));
+                body
+            }
+        };
+        Some(Answer { status, body })
+    }
+
+    #[cfg(not(feature = "net"))]
+    fn post(&self, _path: &str, _body: &str, _mailbox: Option<&str>, _shield: Option<&Shield>) -> Option<Answer> {
+        None
+    }
+}
+
+/// `validateTokenResponse`
+fn tokens(answer: Answer) -> Reply {
+    let set = |name: &str| answer.body.get(name).filter(|value| value.truthy());
+    if set("error").is_none() && set("error_description").is_none() && set("suberror").is_none() {
+        return Reply::Tokens(answer.body);
+    }
+    let or_not = |name: &str| set(name).map_or("Not Available".to_string(), Json::to_text);
+    let message = format!(
+        "{}: Error(s): {} - Timestamp: {} - Description: {} - Correlation ID: {} - Trace ID: {}",
+        answer.body.get("error").map_or("undefined".to_string(), Json::to_text),
+        or_not("error_codes"),
+        or_not("timestamp"),
+        or_not("error_description"),
+        or_not("correlation_id"),
+        or_not("trace_id")
+    );
+    // `cacheFailedRequest`: the shortest name there is for it.
+    let name = set("suberror").or(set("error")).map_or(format!("ServerError: {message}"), Json::to_text);
+    Reply::Refused { name, message }
+}
+
+struct Throttle {
+    until: std::time::SystemTime,
+    message: String,
+}
+
+/// `ThrottlingUtils.postProcess`: after 429 or 5xx MSAL sends the same
+/// request no more for a minute. (It means to go by the answer's
+/// `Retry-After`, but looks for it under a spelling node does not use.)
+fn throttle(answer: &Answer) -> Option<Throttle> {
+    if answer.status != 429 && !(500..600).contains(&answer.status) {
+        return None;
+    }
+    let codes = match answer.body.get("error_codes") {
+        Some(Json::Arr(codes)) => codes.iter().map(Json::to_text).collect::<Vec<_>>().join(" "),
+        _ => String::new(),
+    };
+    let message = match answer.body.get("error_description").filter(|text| text.truthy()) {
+        Some(text) => format!("{codes}: {}", text.to_text()),
+        None => codes,
+    };
+    Some(Throttle { until: std::time::SystemTime::now() + Duration::from_secs(60), message })
+}
+
+/// Copies the code the user has to type in to the clipboard, beside
+/// everything else, and says so when it worked, as the TypeScript does. It
+/// is done by the library the TypeScript does it with (clipboardy, in the
+/// package), which knows every system's ways; without it, or without bun,
+/// the code is only shown.
+fn copy(code: String, errors: Errors) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let Some(root) = crate::js_fallback::package_root() else { return };
+        let script = "const { default: clipboard } = await import('clipboardy'); await clipboard.write(await Bun.stdin.text());";
+        let child = Command::new("bun").args(["-e", script]).current_dir(root).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        let Ok(mut child) = child else { return };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(code.as_bytes());
+        }
+        if child.wait().is_ok_and(|status| status.success()) {
+            say(errors, &format!("(Code \"{code}\" copied to clipboard)"));
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_guid_is_random_and_of_version_four() {
+        let (one, two) = (guid().unwrap(), guid().unwrap());
+        assert_ne!(one, two);
+        for id in [one, two] {
+            let parts: Vec<usize> = id.split('-').map(str::len).collect();
+            assert_eq!(parts, [8, 4, 4, 4, 12]);
+            assert_eq!(&id[14..15], "4");
+            assert!(matches!(&id[19..20], "8" | "9" | "a" | "b"));
+        }
+    }
+
+    #[test]
+    fn tokens_go_to_microsoft_or_to_this_machine() {
+        assert!(LOGIN.starts_with("https://"));
+        for other in ["https://example.com", "http://localhost:1", "http://127.0.0.1:1@example.com", "http://127.0.0.1.example.com:1", "http://127.0.0.1:1/?x", "http://127.0.0.2:1", "https://127.0.0.1:1", "http://127.0.0.1:1\n", ""] {
+            assert!(!crate::graph::taken(other), "{other}");
+        }
+    }
+}

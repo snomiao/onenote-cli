@@ -34,6 +34,14 @@ pub fn errors() -> Result<Errors, HandBack> {
     }
 }
 
+/// What `console.error(text)` writes.
+pub fn error_text(errors: Errors, text: &str) -> String {
+    match errors {
+        Errors::Plain => format!("{text}\n"),
+        Errors::Red => format!("\x1b[0m\x1b[31m{text}\x1b[0m\n"),
+    }
+}
+
 /// Whether yargs wraps its help at 80 columns, as the texts in help/ are: no
 /// terminal, one that says nothing of its width, or one that is wide enough.
 #[cfg(unix)]
@@ -97,10 +105,7 @@ impl Console {
 
     /// `console.error(text)`
     pub fn error(&mut self, text: &str) -> Result<(), HandBack> {
-        let text = match self.errors.ok_or(HandBack)? {
-            Errors::Plain => format!("{text}\n"),
-            Errors::Red => format!("\x1b[0m\x1b[31m{text}\x1b[0m\n"),
-        };
+        let text = error_text(self.errors.ok_or(HandBack)?, text);
         self.write(true, text);
         Ok(())
     }

@@ -64,8 +64,8 @@ jobs:
       # Linux, macOS and Windows (rs/parity.gen.mjs says what the cases are;
       # nothing in them reaches Microsoft, and every case that would sync
       # runs with an empty home, without a token; the Graph commands, those
-      # that change something among them, run against a stand-in for Graph on
-      # 127.0.0.1 with a made-up sign-in, rs/parity-graph.gen.mjs). rs/parity/proof.sh runs,
+      # that change something among them, run against a stand-in for Graph and
+      # for the sign-in service on 127.0.0.1, rs/parity-graph.gen.mjs). rs/parity/proof.sh runs,
       # side by side, in bash (Git Bash on Windows):
       #   - every case, TypeScript against the binary;
       #   - the binary alone against a stand-in package, which fails unless
@@ -76,6 +76,8 @@ jobs:
       #     search prints colours and clickable titles (not on Windows, which
       #     has no pseudo-terminal for python's pty, and where the binary
       #     hands a search on a console back anyway);
+      #   - commands that refresh the sign-in side by side, killed, or with
+      #     a full disk, which must not lose it (rs/parity/refresh.mjs);
       #   - `cargo test` in rs/, for the test that compares every time zone
       #     the binary reads with the time zone database of the bun that is
       #     installed here (inside bun on Linux; on macOS bun takes the

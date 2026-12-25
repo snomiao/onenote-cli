@@ -28,13 +28,34 @@
 //   { "delay": 500, ... }                                     the same, so many
 //                                                             milliseconds later
 // with 200 when "status" is left out. A request no key matches gets 404 and
-// a Graph error saying so.
+// a Graph error saying so; on the sign-in service it is refused with 400, a
+// refresh token as `invalid_grant`.
 //
 // The log (ONENOTE_PARITY_GRAPH_LOG, one line per request, in the order they
 // arrived) has the method, the target, the Content-Type and the
 // Authorization header. A token is written down only when it is one of the
 // cases' made-up ones (`Bearer parity-…`); any other is replaced by its
 // length, so a real token can never end up in a log.
+//
+// The same server stands in for Microsoft's sign-in service: the command also
+// gets ONENOTE_LOGIN_BASE=http://127.0.0.1:<port>/login (src/login-base.ts and
+// rs/src/login.rs), so that no request for a token can leave this machine.
+// Those requests are form posts. Their key is the method, the address without
+// its `client-request-id`, and the grant and what is traded in for it, if any:
+//
+//   POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice
+//   POST /login/common/oauth2/v2.0/token device_code=parity-dc-1
+//   POST /login/common/oauth2/v2.0/devicecode
+//
+// so a refresh token that was replaced can have another answer than the new
+// one, or none. The log has the whole form, every field on a line of its own
+// and in the order it was sent, with what is made up anew on every run (a
+// GUID) written as <guid>, and a token only if it is one of the cases' own.
+// A reply may also have
+//   { "claims": { ... }, "json": { ... } }   an ID token with those claims is
+//                                            put into the JSON (made here, as
+//                                            a file with a token in it would
+//                                            be taken for a leaked secret)
 //
 // Nothing here may see a real home directory: the command runs only when
 // HOME (USERPROFILE on Windows) is inside a parity run's directory, where
@@ -75,14 +96,47 @@ function shown(value) {
   return /^Bearer parity-[a-z0-9-]{1,40}$/.test(value) ? value : `(not a parity token, ${value.length} characters)`;
 }
 
+const b64url = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const idToken = (claims) => `${b64url({ typ: "JWT", alg: "none" })}.${b64url(claims)}.parity-signature`;
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
+const SECRETS = ["refresh_token", "device_code", "code"];
+
+const secret = (body) => SECRETS.some((name) => body.includes(`&${name}=`));
+
+/** A request to the sign-in service: its key, and its lines in the log. */
+function signIn(req, body) {
+  const [address, query = ""] = req.url.split("?");
+  const fields = body.split("&").filter(Boolean).map((field) => field.split(/=(.*)/s).slice(0, 2));
+  const traded = fields.find(([name]) => SECRETS.includes(name));
+  const lines = fields.map(([name, value = ""]) => {
+    if (SECRETS.includes(name) && !/^(parity-[a-z0-9-]{1,40}|undefined)$/.test(value)) return `  ${name}=(not a parity token, ${value.length} characters)`;
+    // The client id is the cases' own; every other GUID is a new one each time.
+    return `  ${name}=${name === "client_id" ? value : value.replace(GUID, "<guid>")}`;
+  });
+  const headers = ["content-type", "content-length", "x-anchormailbox"].map((name) => `${name}: ${req.headers[name] ?? "(none)"}`);
+  return {
+    key: `${req.method} ${address}${traded ? ` ${traded.join("=")}` : ""}`,
+    line: [`${req.method} ${address}${query ? `?${query.replace(GUID, "<guid>")}` : ""}\t${headers.join("\t")}`, ...lines].join("\n"),
+  };
+}
+
 const server = http.createServer((req, res) => {
   const chunks = [];
   req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {
     const asked = Buffer.concat(chunks).toString("utf8");
-    const key = `${req.method} ${req.url}`;
-    lines.push([key, `content-type: ${req.headers["content-type"] ?? "(none)"}`, `authorization: ${shown(req.headers.authorization)}`, ...(asked ? [`body: ${asked}`] : [])].join("\t"));
+    const login = req.url.startsWith("/login/") ? signIn(req, asked) : undefined;
+    const key = login?.key ?? `${req.method} ${req.url}`;
+    if (login) lines.push(login.line);
+    else lines.push([key, `content-type: ${req.headers["content-type"] ?? "(none)"}`, `authorization: ${shown(req.headers.authorization)}`, ...(asked ? [`body: ${asked}`] : [])].join("\t"));
     const replies = routes[key];
+    if (!replies && login) {
+      // A refresh token or a code that is not (or no longer) good.
+      const [error, code] = secret(asked) ? ["invalid_grant", 70000] : ["unauthorized_client", 700016];
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error, error_description: `AADSTS${code}: The stand-in has no answer for ${key}`, error_codes: [code], timestamp: "2026-03-08 09:05:07Z", trace_id: "trace", correlation_id: "correlation" }));
+      return;
+    }
     if (!replies) {
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: { code: "itemNotFound", message: `The stand-in has no answer for ${key}` } }));
@@ -95,6 +149,7 @@ const server = http.createServer((req, res) => {
       req.socket.destroy();
       return;
     }
+    if (reply.claims) reply.json = { ...reply.json, id_token: idToken(reply.claims) };
     if (reply.cut) {
       const text = JSON.stringify(reply.json);
       res.writeHead(reply.status ?? 200, { "content-type": "application/json", "content-length": text.length, ...reply.headers });
@@ -116,7 +171,7 @@ server.listen(0, "127.0.0.1", () => {
   const { port } = server.address();
   const child = spawn(program, programArgs, {
     stdio: "inherit",
-    env: { ...process.env, ONENOTE_GRAPH_BASE: `http://127.0.0.1:${port}/v1.0` },
+    env: { ...process.env, ONENOTE_GRAPH_BASE: `http://127.0.0.1:${port}/v1.0`, ONENOTE_LOGIN_BASE: process.env.ONENOTE_LOGIN_BASE ?? `http://127.0.0.1:${port}/login` },
   });
   const finish = (code) => {
     if (logFile) fs.writeFileSync(logFile, lines.length ? `${lines.join("\n")}\n` : "(no requests)\n");
