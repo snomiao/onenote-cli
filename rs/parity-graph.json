@@ -7036,6 +7036,314 @@
       ]
     },
     {
+      "name": "notebooks create: an answer that is not quite JSON, 1",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-1.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 2",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-2.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 3",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-3.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 4",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-4.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 5",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-5.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 6",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-6.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 7",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-7.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: an answer that is not quite JSON, 8",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-an-answer-that-is-not-quite-json-8.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: minus zero in the answer",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-minus-zero-in-the-answer.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a 307 is followed",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-307-is-followed.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a 302 is followed with a GET",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-302-is-followed-with-a-get.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a 307 that leads round in a circle",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-307-that-leads-round-in-a-circle.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a 307 that does not say where to",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-307-that-does-not-say-where-to.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "notebooks create: a 304",
+      "args": [
+        "notebooks",
+        "create",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebooks-create-a-304.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
       "name": "notebooks create: values that are no text",
       "args": [
         "notebooks",
@@ -7945,6 +8253,54 @@
       ]
     },
     {
+      "name": "pages append: a 302 is followed with the same PATCH",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append-a-302-is-followed-with-the-same-patch.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "pages append: a 303 is followed with a GET",
+      "args": [
+        "pages",
+        "append",
+        "Work/Meetings/Retro",
+        "-c",
+        "x"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/pages-append-a-303-is-followed-with-a-get.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
       "name": "pages append: an ID",
       "args": [
         "pages",
@@ -8393,6 +8749,29 @@
       ]
     },
     {
+      "name": "rm: a 308 is followed",
+      "args": [
+        "rm",
+        "Work/Meetings/Retro",
+        "--sha",
+        "c3be"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/rm-a-308-is-followed.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
       "name": "rm: the page changes between the two looks at it",
       "args": [
         "rm",
@@ -8644,6 +9023,138 @@
       ],
       "env": {
         "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-the-state-cannot-be-read.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: the first question for the state is dropped",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-the-first-question-for-the-state-is-dropped.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: the second question for the state is dropped",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-the-second-question-for-the-state-is-dropped.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: a question for the state is dropped twice",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-a-question-for-the-state-is-dropped-twice.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: a question is dropped after an answer that closed the connection",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-a-question-is-dropped-after-an-answer-that-closed-the-connection.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: the state is cut off",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-the-state-is-cut-off.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "cp: the state is somewhere else",
+      "args": [
+        "cp",
+        "Work/Meetings",
+        "Team Notes"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/cp-the-state-is-somewhere-else.json",
         "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
       },
       "setup": [

@@ -14,7 +14,9 @@
 //!
 //! A request that changes something (`change`) is made once. Nothing is
 //! handed back after it has been sent, whatever the answer or without one:
-//! the JavaScript would make the change again.
+//! the JavaScript would make the change again. It is made again only when the
+//! answer says that it was not made: a 429, or a redirect to another address
+//! of Graph's, which is followed as fetch follows it.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -121,6 +123,9 @@ struct Answer {
     retry_after: Option<String>,
     content_type: Option<String>,
     operation: Option<String>,
+    location: Option<String>,
+    /// Whether the server leaves the connection open for another request.
+    kept: bool,
     body: Result<Vec<u8>, Lost>,
 }
 
@@ -194,9 +199,8 @@ pub struct Done {
 }
 
 impl Done {
-    /// `res.json()`. It never hands back; what bun would say about a body
-    /// that is not JSON is repeated for the usual ones (nothing at all, a web
-    /// page, a word).
+    /// `res.json()`. It never hands back; about a body that is not JSON it
+    /// says what bun would.
     pub fn json(&self) -> Res<Json> {
         let body = self.body.as_ref().map_err(|lost| Fail::Error(lost.message().into()))?;
         if body.is_empty() {
@@ -204,21 +208,7 @@ impl Done {
             return if self.status == 204 { Err(Fail::Error("Unexpected end of JSON input".into())) } else { Ok(Json::Null) };
         }
         let text = any_text(body);
-        json::parse_any(&text).map_err(|_| Fail::Error(format!("JSON Parse error: {}", not_json(&text))))
-    }
-}
-
-/// The rest of JavaScriptCore's message for text that is not JSON.
-fn not_json(text: &str) -> String {
-    let text = text.trim_start_matches([' ', '\t', '\n', '\r']);
-    match text.chars().next() {
-        None => "Unexpected EOF".into(),
-        Some(c @ ('<' | '&' | '\\')) => format!("Unrecognized token '{c}'"),
-        Some(c) if c.is_ascii_alphabetic() => {
-            let word: String = text.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$').collect();
-            format!("Unexpected identifier \"{word}\"")
-        }
-        Some(_) => "Unable to parse JSON string".into(),
+        json::parse_any(&text).map_err(|_| Fail::Error(format!("JSON Parse error: {}", json::complaint(&text))))
     }
 }
 
@@ -231,11 +221,17 @@ pub struct Graph {
     /// the JavaScript (on a narrow terminal, say), a 429 is handed back at
     /// once, so that its waits are not sat through twice.
     patient: bool,
+    /// Whether Graph has answered anything yet.
+    reached: AtomicBool,
+    /// Whether the last answer `settle` read left its connection open, so
+    /// that bun's fetch would use that one for the next request.
+    kept: AtomicBool,
     #[cfg(feature = "net")]
     agent: ureq::Agent,
 }
 
 /// What to ask for, and how.
+#[derive(Clone, Copy)]
 struct Request<'a> {
     method: &'a str,
     url: &'a str,
@@ -250,6 +246,8 @@ impl Graph {
             token: OnceLock::new(),
             sites: HashMap::new(),
             patient,
+            reached: AtomicBool::new(false),
+            kept: AtomicBool::new(false),
             #[cfg(feature = "net")]
             agent: agent(true),
         })
@@ -327,14 +325,16 @@ impl Graph {
     /// `HandBack` only ever comes from before it is sent. Once it is, every
     /// outcome is one this binary reports, and `changed()` says so to
     /// everything that comes later. It is sent on a connection of its own, so
-    /// that it cannot meet one the server has just closed, and it is sent
-    /// again only for a 429, which says that nothing was done.
+    /// that it cannot meet one the server has just closed.
     pub fn change(&self, method: &str, path: &str, body: Option<(&str, &str)>) -> Res<Done> {
         let token = self.token()?;
         let url = self.address(path).ok_or(HandBack)?;
         let request = Request { method, url: &url, content_type: Some(body.map_or("application/json", |(kind, _)| kind)), body: body.map(|(_, text)| text) };
         if cfg!(not(feature = "net")) {
             return Err(Fail::HandBack);
+        }
+        if !self.reached.load(Ordering::SeqCst) {
+            reachable(&url)?;
         }
         crate::js_fallback::commit();
         CHANGED.store(true, Ordering::SeqCst);
@@ -355,25 +355,76 @@ impl Graph {
 
     /// Sends a request and reads its answer without ever handing back.
     fn settle(&self, request: &Request, token: &str) -> Res<Done> {
-        let send = || self.send(request, token).map_err(|lost| Fail::Error(lost.message().into()));
-        let mut answer = send()?;
+        let mut answer = self.follow(request, token)?;
         let mut attempt = 0;
         while attempt < 5 && answer.status == 429 {
             // A wait the timer does not take ends at once.
             wait(retry_delay(attempt, answer.retry_after.as_deref()).unwrap_or(1));
-            answer = send()?;
+            answer = self.follow(request, token)?;
             attempt += 1;
         }
         let status = answer.status;
         match status {
             200..=299 => Ok(Done { status, body: answer.body, operation: answer.operation.unwrap_or_default() }),
-            // Graph does not redirect these; fetch would follow.
-            100..=199 | 300..=399 => Err(Fail::Error(format!("Graph API {status}: an unexpected redirect"))),
             _ => {
                 let body = answer.body.map_err(|lost| Fail::Error(lost.message().into()))?;
                 Err(Fail::Status { status, message: any_error_text(&any_text(&body)) })
             }
         }
+    }
+
+    /// Sends a request and follows redirects as fetch does (compared with
+    /// bun 1.4.5), but to addresses of Graph's only.
+    fn follow(&self, request: &Request, token: &str) -> Res<Answer> {
+        let mut request = *request;
+        let mut url = request.url.to_string();
+        for _ in 0..=MOST_REDIRECTS {
+            let answer = self.once_more(&Request { url: &url, ..request }, token).map_err(|lost| Fail::Error(lost.message().into()))?;
+            let to = match (answer.status, answer.location.as_deref()) {
+                (301 | 302 | 303 | 307 | 308, Some(to)) if !to.is_empty() => to,
+                _ => return Ok(answer),
+            };
+            url = self.redirected(&url, to).ok_or_else(|| Fail::Error(format!("Graph API {}: a redirect to an address that is not followed: {to}", answer.status)))?;
+            let turns = match answer.status {
+                301 | 302 => request.method == "POST",
+                303 => request.method != "GET",
+                _ => false,
+            };
+            if turns {
+                request = Request { method: "GET", url: "", content_type: None, body: None };
+            }
+        }
+        Err(Fail::Error("TooManyRedirects: The response redirected too many times. For more information, pass `verbose: true` in the second argument to fetch()".into()))
+    }
+
+    /// Where a redirect leads, if that is on the host the token is for:
+    /// a whole address there, or a path from its root.
+    fn redirected(&self, from: &str, to: &str) -> Option<String> {
+        let jsurl::Parsed::Url(from) = jsurl::parse(from) else { return None };
+        let origin = jsurl::Url { path: String::new(), query: None, ..from }.href();
+        let whole = if to.starts_with('/') && !to.starts_with("//") { format!("{origin}{to}") } else { to.to_string() };
+        let jsurl::Parsed::Url(url) = jsurl::parse(whole.split('#').next().unwrap_or(&whole)) else { return None };
+        let href = url.href();
+        href.starts_with(&format!("{origin}/")).then_some(href)
+    }
+
+    /// Sends a request. When the connection is closed without an answer, and
+    /// it is one that was used before, bun's fetch asks once more by itself on
+    /// a new one. For a request that only reads (the state of a copy) that is
+    /// done here too: to give up there would tell the user that a copy
+    /// failed that is on its way. (bun does it for a DELETE as well; here a
+    /// change is sent once.)
+    fn once_more(&self, request: &Request, token: &str) -> Result<Answer, Lost> {
+        let used_before = self.kept.swap(false, Ordering::SeqCst);
+        let answer = match self.send(request, token) {
+            Err(Lost::Closed) if used_before && request.method == "GET" => self.send(request, token),
+            answer => answer,
+        }?;
+        // fetch does not read what comes with a redirect, and gives such a
+        // connection up.
+        let read = answer.location.is_none() || matches!(&answer.body, Ok(body) if body.is_empty());
+        self.kept.store(answer.kept && answer.body.is_ok() && read, Ordering::SeqCst);
+        Ok(answer)
     }
 
     /// `fetchAuthed(resourceUrl)` and its body, for the address
@@ -434,10 +485,12 @@ impl Graph {
             let values: Vec<String> = response.headers().get_all(name).iter().map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned()).collect();
             (!values.is_empty()).then(|| values.join(", "))
         };
-        let (retry_after, content_type, operation) = (header("retry-after"), header("content-type"), header("operation-location"));
+        self.reached.store(true, Ordering::SeqCst);
+        let (retry_after, content_type, operation, location) = (header("retry-after"), header("content-type"), header("operation-location"), header("location"));
+        let kept = !header("connection").is_some_and(|value| value.to_ascii_lowercase().contains("close"));
         let status = response.status().as_u16();
         let body = response.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(lost);
-        Ok(Answer { status, retry_after, content_type, operation, body })
+        Ok(Answer { status, retry_after, content_type, operation, location, kept, body })
     }
 
     #[cfg(not(feature = "net"))]
@@ -501,6 +554,22 @@ fn error_text(body: &str) -> Res<(String, String)> {
         Some(value) => value.to_js_string().ok_or(HandBack)?,
     };
     Ok((code, message))
+}
+
+/// How many redirects bun's fetch follows.
+const MOST_REDIRECTS: usize = 126;
+
+/// Whether a connection to the host of `url` can be made at all. Asked before
+/// the first request of a command when that one changes something: without a
+/// network (no name server, no route) nothing has been sent yet, so the
+/// command can still go to the JavaScript, which has the runtime's own words
+/// for it.
+fn reachable(url: &str) -> Result<(), HandBack> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let jsurl::Parsed::Url(url) = jsurl::parse(url) else { return Err(HandBack) };
+    let port = url.port.unwrap_or(if url.scheme == "http" { 80 } else { 443 });
+    let mut addresses = (url.host.as_str(), port).to_socket_addrs().map_err(|_| HandBack)?;
+    addresses.any(|address| TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10)).is_ok()).then_some(()).ok_or(HandBack)
 }
 
 /// Larger answers than this are left to the JavaScript.
@@ -625,7 +694,8 @@ mod tests {
                 "",
                 "HTTP/1.1 500 X\r\ncontent-length: 2\r\nconnection: close\r\n\r\nno",
                 "HTTP/1.1 503 X\r\nretry-after: 1\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
-                "HTTP/1.1 302 X\r\nlocation: /elsewhere\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                "HTTP/1.1 302 X\r\nlocation: https://evil.example/\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                "HTTP/1.1 307 X\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
                 "HTTP/1.1 400 X\r\ncontent-length: 32\r\nconnection: close\r\n\r\n{\"error\":{\"code\":\"10008\"}}     ",
                 "HTTP/1.1 400 X\r\ncontent-length: 32\r\nconnection: close\r\n\r\nhalf",
                 "HTTP/1.1 garbage\r\n\r\n",
@@ -643,6 +713,31 @@ mod tests {
         let (graph, count) = counting("");
         assert_eq!(graph.change("POST", "https://evil.example/", None).map(|_| ()), Err(Fail::HandBack));
         assert_eq!(count.load(Ordering::SeqCst), 0);
+    }
+
+    /// Where nothing listens (as without a network), a change that would be
+    /// the first request goes to the JavaScript, not sent and not promised.
+    #[cfg(feature = "net")]
+    #[test]
+    fn a_first_change_needs_a_connection() {
+        let mut graph = Graph::new(true).unwrap();
+        graph.token.set("parity-test".into()).unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        graph.base = format!("http://127.0.0.1:{port}");
+        assert_eq!(graph.change("POST", "/x", None).map(|_| ()), Err(Fail::HandBack));
+        // No name server is asked for this one: a label has at most 63 letters.
+        assert_eq!(reachable(&format!("https://{}.example/", "x".repeat(70))), Err(HandBack));
+    }
+
+    #[test]
+    fn redirects_stay_on_the_host() {
+        let graph = Graph::new(true).unwrap();
+        let to = |to: &str| graph.redirected("https://graph.microsoft.com/v1.0/a?b=c", to);
+        assert_eq!(to("/beta/x y#z").as_deref(), Some("https://graph.microsoft.com/beta/x%20y"));
+        assert_eq!(to("https://graph.microsoft.com/v1.0/z?q=1").as_deref(), Some("https://graph.microsoft.com/v1.0/z?q=1"));
+        for other in ["https://graph.microsoft.com.evil.example/", "//evil.example/", "http://graph.microsoft.com/v1.0", "https://graph.microsoft.com:444/", "https://a@graph.microsoft.com/", "/\\evil.example", "ftp://x/", "x", "/a/../b"] {
+            assert_eq!(to(other), None, "{other}");
+        }
     }
 
     #[test]

@@ -1,0 +1,20 @@
+{
+  "extends": "reads",
+  "POST /v1.0/me/onenote/notebooks": [
+    {
+      "status": 307,
+      "headers": {
+        "location": "/v1.0/moved?a=b c"
+      }
+    }
+  ],
+  "POST /v1.0/moved?a=b%20c": [
+    {
+      "status": 201,
+      "json": {
+        "id": "1-new",
+        "displayName": "x"
+      }
+    }
+  ]
+}

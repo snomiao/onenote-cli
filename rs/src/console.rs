@@ -86,6 +86,7 @@ impl Console {
     pub fn log_value(&mut self, label: &str, value: Option<&Json>) {
         let paint = |color: &str, text: String| if self.terminal { format!("\x1b[0m\x1b[{color}m{text}\x1b[0m") } else { text };
         let shown = match value {
+            Some(Json::Num(n)) if *n == 0.0 && n.is_sign_negative() => paint("33", "-0".into()),
             None => paint("2", "undefined".into()),
             Some(Json::Str(text)) => text.clone(),
             Some(value @ (Json::Null | Json::Bool(_) | Json::Num(_))) => paint("33", value.to_text()),

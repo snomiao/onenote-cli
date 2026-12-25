@@ -92,6 +92,25 @@ impl Regex {
     }
 }
 
+/// The text up to and with the last of these end tags (in any case), and the
+/// rest. A pattern that ends with one of them matches nothing beyond it, so
+/// that only the first part has to be searched: a page full of tags that are
+/// never closed is otherwise read to its end again for each of them.
+pub fn to_last<'t>(text: &'t str, ends: &[&str]) -> (&'t str, &'t str) {
+    let bytes = text.as_bytes();
+    let at = (0..bytes.len()).rev().filter(|at| bytes[*at] == b'<').find_map(|at| {
+        ends.iter().find(|end| bytes.get(at..at + end.len()).is_some_and(|tag| tag.eq_ignore_ascii_case(end.as_bytes()))).map(|end| at + end.len())
+    });
+    text.split_at(at.unwrap_or(0))
+}
+
+/// `text.replace(regex, with)`, for a regex with `g` that ends with one of
+/// `ends`.
+pub fn replace_closed(regex: &Regex, text: &str, ends: &[&str], with: impl FnMut(&Match) -> String) -> String {
+    let (head, tail) = to_last(text, ends);
+    regex.replace_all(head, with) + tail
+}
+
 /// What `String.replace` makes of a replacement text that was not meant as a
 /// pattern: `$$`, `$&`, `` $` `` and `$'` stand for something, without groups
 /// in the pattern `$1` does not.
@@ -133,6 +152,14 @@ mod tests {
     fn dollar_signs_in_a_replacement() {
         assert_eq!(replace_text("a-b-c", "b", "[$$|$&|$`|$'|$1|$]"), "a-[$|b|a-|-c|$1|$]-c");
         assert_eq!(replace_text("a", "x", "y"), "a");
+    }
+
+    #[test]
+    fn a_text_is_cut_after_its_last_end_tag() {
+        assert_eq!(to_last("é<b>x</B>y</i>é</b", &["</b>"]), ("é<b>x</B>", "y</i>é</b"));
+        assert_eq!(to_last("<b></i></b>c", &["</b>", "</i>"]), ("<b></i></b>", "c"));
+        assert_eq!(to_last("<b>", &["</b>"]), ("", "<b>"));
+        assert_eq!(replace_closed(&re!("<b>(.*?)</b>", "gi"), "<b><b>1</b><b>2</B>3<b>4", &["</b>"], |m| format!("[{}]", m.group(1))), "[<b>1][2]3<b>4");
     }
 
     #[test]

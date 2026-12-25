@@ -20,7 +20,7 @@ use crate::json::{js_trim, Json};
 use crate::jsurl;
 use crate::paths;
 use crate::refs::Session;
-use crate::regex::{expand, re, replace_text};
+use crate::regex::{expand, re, replace_closed, replace_text, to_last};
 use crate::HandBack;
 
 /// Where media go, and what links to them start from.
@@ -38,8 +38,8 @@ fn decode_entities(text: &str) -> String {
 }
 
 fn mark_strikethrough(html: &str) -> String {
-    let html = re!(r"<(?:s|strike|del)\b[^>]*>([\s\S]*?)<\/(?:s|strike|del)>", "gi").replace_all(html, |m| format!("~~{}~~", m.group(1)));
-    re!(r#"<span\b[^>]*text-decoration\s*:[^"';>]*line-through[^>]*>([\s\S]*?)<\/span>"#, "gi").replace_all(&html, |m| format!("~~{}~~", m.group(1)))
+    let html = replace_closed(&re!(r"<(?:s|strike|del)\b[^>]*>([\s\S]*?)<\/(?:s|strike|del)>", "gi"), html, &["</s>", "</strike>", "</del>"], |m| format!("~~{}~~", m.group(1)));
+    replace_closed(&re!(r#"<span\b[^>]*text-decoration\s*:[^"';>]*line-through[^>]*>([\s\S]*?)<\/span>"#, "gi"), &html, &["</span>"], |m| format!("~~{}~~", m.group(1)))
 }
 
 fn attribute(tag: &str, name: &str) -> Option<String> {
@@ -516,17 +516,22 @@ fn table_inside(table: &str) -> String {
 }
 
 fn table_rows(masked: &str) -> Vec<String> {
-    re!(r"<tr\b[^>]*>([\s\S]*?)<\/tr>", "gi").all(masked).iter().map(|m| m.group(1).to_string()).collect()
+    re!(r"<tr\b[^>]*>([\s\S]*?)<\/tr>", "gi").all(to_last(masked, &["</tr>"]).0).iter().map(|m| m.group(1).to_string()).collect()
 }
 
 fn row_cells(row: &str) -> Vec<String> {
-    re!(r"<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>", "gi").all(row).iter().map(|m| m.group(1).to_string()).collect()
+    re!(r"<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>", "gi").all(to_last(row, &["</td>", "</th>"]).0).iter().map(|m| m.group(1).to_string()).collect()
+}
+
+/// `text.replace(/<pattern>/gi, "")`, for a pattern that ends with `end`.
+fn without(text: &str, pattern: &str, end: &str) -> String {
+    replace_closed(&re!(pattern, "gi"), text, &[end], |_| String::new())
 }
 
 fn strip_tags_inline(html: &str) -> String {
     let text = mark_strikethrough(html);
-    let text = re!(r"<style[^>]*>[\s\S]*?<\/style>", "gi").put(&text, "");
-    let text = re!(r"<script[^>]*>[\s\S]*?<\/script>", "gi").put(&text, "");
+    let text = without(&text, r"<style[^>]*>[\s\S]*?<\/style>", "</style>");
+    let text = without(&text, r"<script[^>]*>[\s\S]*?<\/script>", "</script>");
     let text = re!(r"<br\s*\/?>", "gi").put(&text, " ");
     let text = re!(r"<\/(p|div|li|h[1-6])>", "gi").put(&text, " ");
     let text = re!(r"<[^>]+>", "g").put(&text, "");
@@ -597,7 +602,7 @@ pub fn markdown(html: &str, assets: Option<&Assets>, session: &mut Session) -> R
 
     // Links are taken out, and put back at the end.
     let mut links: Vec<(String, String)> = Vec::new();
-    let rendered = re!(r"<a\b[^>]*>[\s\S]*?<\/a>", "gi").replace_all(&rendered, |m| {
+    let rendered = replace_closed(&re!(r"<a\b[^>]*>[\s\S]*?<\/a>", "gi"), &rendered, &["</a>"], |m| {
         let whole = m.group(0);
         let open = re!(r"<a\b[^>]*>", "i").find(whole).map(|m| m.group(0).to_string()).unwrap_or_default();
         let inner = re!(r"^<a\b[^>]*>", "i").replace_first(whole, |_| String::new());
@@ -617,10 +622,10 @@ pub fn markdown(html: &str, assets: Option<&Assets>, session: &mut Session) -> R
     split_tables(&rendered, |table, text| if table { tables.push_str(&render_table(text)) } else { tables.push_str(text) });
 
     let mut text = mark_strikethrough(&tables);
+    for (pattern, end) in [(r"<head\b[^>]*>[\s\S]*?<\/head>", "</head>"), (r"<style[^>]*>[\s\S]*?<\/style>", "</style>"), (r"<script[^>]*>[\s\S]*?<\/script>", "</script>")] {
+        text = without(&text, pattern, end);
+    }
     for (pattern, flags, with) in [
-        (r"<head\b[^>]*>[\s\S]*?<\/head>", "gi", ""),
-        (r"<style[^>]*>[\s\S]*?<\/style>", "gi", ""),
-        (r"<script[^>]*>[\s\S]*?<\/script>", "gi", ""),
         (r"<br\s*\/?>", "gi", "\n"),
         (r"<\/p>", "gi", "\n\n"),
         (r"<\/div>", "gi", "\n"),

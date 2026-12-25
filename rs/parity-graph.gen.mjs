@@ -672,6 +672,17 @@ change("notebooks create: an empty answer", ["notebooks", "create", "x"], [[POST
 change("notebooks create: a web page for an answer", ["notebooks", "create", "x"], [[POST(NB), { status: 200, body: "<html></html>" }]]);
 change("notebooks create: a word for an answer", ["notebooks", "create", "x"], [[POST(NB), { status: 200, body: "done" }]]);
 change("notebooks create: null for an answer", ["notebooks", "create", "x"], [[POST(NB), { status: 200, body: "null" }]]);
+for (const [i, body] of ['{"id":"a', '{"id":"a"', '{"id":1,}', "{'id':1}", '["a",]', '{"id":-}', '{"id":"\\x"}', '{"id":1} and'].entries()) {
+  change(`notebooks create: an answer that is not quite JSON, ${i + 1}`, ["notebooks", "create", "x"], [[POST(NB), { status: 201, body }]]);
+}
+change("notebooks create: minus zero in the answer", ["notebooks", "create", "x"], [[POST(NB), { status: 201, body: '{"id":-0,"displayName":"x"}' }]]);
+// Redirects are followed as fetch does, to addresses of Graph's own.
+const redirect = (status, location) => ({ status, headers: { location: `/v1.0${location}` } });
+change("notebooks create: a 307 is followed", ["notebooks", "create", "x"], [[POST(NB), redirect(307, "/moved?a=b c")], [POST("/moved?a=b c"), created({ id: "1-new", displayName: "x" })]]);
+change("notebooks create: a 302 is followed with a GET", ["notebooks", "create", "x"], [[POST(NB), redirect(302, "/moved")], ["/moved", ok({ id: "1-new", displayName: "x" })]]);
+change("notebooks create: a 307 that leads round in a circle", ["notebooks", "create", "x"], [[POST(NB), redirect(307, NB)]]);
+change("notebooks create: a 307 that does not say where to", ["notebooks", "create", "x"], [[POST(NB), { status: 307, body: "no" }]]);
+change("notebooks create: a 304", ["notebooks", "create", "x"], [[POST(NB), { status: 304 }]]);
 change("notebooks create: values that are no text", ["notebooks", "create", "x"], [[POST(NB), created({ id: 12.5, displayName: null })]]);
 change("notebooks create: nothing in the answer", ["notebooks", "create", "x"], [[POST(NB), created({ id: true })]]);
 change("notebooks create: half a character in the answer", ["notebooks", "create", "x"], [[POST(NB), { status: 201, body: '{"id":"a\\ud83d","displayName":"b"}' }]]);
@@ -712,6 +723,8 @@ back("pages append: a text that starts with a dash", "yargs takes it for an opti
 add("pages append: nothing", ["pages", "append", "Work/Meetings/Retro", "-c", ""], { graph: "pages-append" });
 change("pages append: 400", ["pages", "append", "Work/Meetings/Retro", "-c", "x"], [[CONTENT_OF_RETRO, graphError(400, "20135", "Bad \u201cHTML\u201d")]]);
 change("pages append: the connection is dropped", ["pages", "append", "Work/Meetings/Retro", "-c", "x"], [[CONTENT_OF_RETRO, { drop: true }]]);
+change("pages append: a 302 is followed with the same PATCH", ["pages", "append", "Work/Meetings/Retro", "-c", "x"], [[CONTENT_OF_RETRO, redirect(302, "/moved")], [PATCH("/moved"), { status: 204 }]]);
+change("pages append: a 303 is followed with a GET", ["pages", "append", "Work/Meetings/Retro", "-c", "x"], [[CONTENT_OF_RETRO, redirect(303, "/moved")], ["/moved", ok({})]]);
 change("pages append: an ID", ["pages", "append", RETRO.id, "-c", "x"], [[PATCH(`/me/onenote/pages/${RETRO.id}/content`), { status: 204 }]]);
 add("pages rename", ["pages", "rename", "Work/Meetings/Retro", "New %s \"title\""], { graph: "pages-append" });
 add("pages rename: by the page's address", ["pages", "rename", RETRO.links.oneNoteWebUrl.href, "x"], { graph: "pages-append" });
@@ -739,6 +752,7 @@ change("rm: 404 for the change", ["rm", "Work/Meetings/Retro", "--sha", SHA], [[
 // a POST or PATCH). The binary sends every change once (a test in
 // rs/src/graph.rs counts them). So here the requests are compared as a set.
 change("rm: the connection is dropped (bun sends the DELETE twice, the binary once)", ["rm", "Work/Meetings/Retro", "--sha", SHA], [[`DELETE ${SITE}/onenote/pages/${RETRO.id}`, { drop: true }]], { again: true });
+change("rm: a 308 is followed", ["rm", "Work/Meetings/Retro", "--sha", SHA], [[`DELETE ${SITE}/onenote/pages/${RETRO.id}`, redirect(308, "/moved")], ["DELETE /moved", { status: 204 }]]);
 change("rm: the page changes between the two looks at it", ["rm", "Work/Meetings/Retro", "--sha", SHA], [...GONE, [contentRoute(RETRO), content(`${RICH} `)]]);
 add("rename: a notebook", ["rename", "Work", "Work 2"], { graph: "notebooks-rename-on-sharepoint-its-folder" });
 add("rename: a section", ["rename", "Work/Meetings", "Talks"], { graph: "sections-rename" });
@@ -754,6 +768,16 @@ change("cp: it fails", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted],
 change("cp: completed, and no word of where", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, ok({ status: "completed" })]]);
 change("cp: Graph does not say where to ask", ["cp", "Work/Meetings", "Team Notes"], [[COPY, { status: 202 }]]);
 change("cp: the state cannot be read", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [{ json: {} }, graphError(500, "x", "Oops")]]]);
+// A GET that gets no answer on a connection that was used before is sent
+// once more by bun's fetch, on a new one; so does the binary.
+const DROP = { drop: true };
+const DONE_COPYING = ok({ status: "completed" });
+change("cp: the first question for the state is dropped", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [DROP, DONE_COPYING]]]);
+change("cp: the second question for the state is dropped", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [ok({ status: "running" }), DROP, DONE_COPYING]]]);
+change("cp: a question for the state is dropped twice", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [ok({ status: "running" }), DROP]]]);
+change("cp: a question is dropped after an answer that closed the connection", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [{ ...ok({ status: "running" }), headers: { connection: "close" } }, DROP, DONE_COPYING]]]);
+change("cp: the state is cut off", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, [ok({ status: "running" }), { ...ok({ status: "completed" }), cut: true }, DONE_COPYING]]]);
+change("cp: the state is somewhere else", ["cp", "Work/Meetings", "Team Notes"], [[COPY, accepted], [OPERATION, redirect(302, "/moved")], ["/moved", DONE_COPYING]]);
 change("cp: 400", ["cp", "Work/Meetings", "Team Notes"], [[COPY, graphError(400, "x", "Not that one")]]);
 add("cp: between two places", ["cp", MEETINGS.id, "Work"], { graph: "reads" });
 add("cp: no such notebook", ["cp", "Work/Meetings", "Nope"], { graph: "reads" });

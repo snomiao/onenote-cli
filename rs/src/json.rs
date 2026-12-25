@@ -422,6 +422,179 @@ fn parse_with(text: &str, any: bool) -> Result<Json, ParseError> {
     Ok(value)
 }
 
+/// What JavaScriptCore says about text that is not JSON, after `JSON Parse
+/// error: `. It reads the text token by token, one ahead: a token that is
+/// none is complained about before one that is out of place.
+pub fn complaint(text: &str) -> String {
+    let mut reader = Tokens { text, at: 0, next: Token::End };
+    let read = reader.advance().and_then(|()| reader.value(0));
+    read.err().unwrap_or_else(|| "Unable to parse JSON string".into())
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Token<'a> {
+    End,
+    /// One of `{}[]:,();=.`
+    Sign(char),
+    Str,
+    /// A number, true, false or null.
+    Plain,
+    Word(&'a str),
+}
+
+struct Tokens<'a> {
+    text: &'a str,
+    at: usize,
+    next: Token<'a>,
+}
+
+impl<'a> Tokens<'a> {
+    fn advance(&mut self) -> Result<(), String> {
+        let rest = self.text[self.at..].trim_start_matches([' ', '\t', '\n', '\r']);
+        self.at = self.text.len() - rest.len();
+        let Some(first) = rest.chars().next() else {
+            self.next = Token::End;
+            return Ok(());
+        };
+        let (token, length) = match first {
+            '{' | '}' | '[' | ']' | ':' | ',' | '(' | ')' | ';' | '=' | '.' => (Token::Sign(first), 1),
+            '"' => (Token::Str, string_length(rest)?),
+            '\'' => return Err("Single quotes (') are not allowed in JSON".into()),
+            '-' | '0'..='9' => (Token::Plain, number_length(rest)?),
+            c if c.is_ascii_alphabetic() || c == '_' || c == '$' => match ["true", "false", "null"].iter().find(|word| rest.starts_with(**word)) {
+                Some(word) => (Token::Plain, word.len()),
+                None => {
+                    let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$')).unwrap_or(rest.len());
+                    (Token::Word(&rest[..end]), end)
+                }
+            },
+            c => return Err(format!("Unrecognized token '{}'", first_unit(c))),
+        };
+        (self.next, self.at) = (token, self.at + length);
+        Ok(())
+    }
+
+    /// Reads a value; `Err` with the first thing wrong in it.
+    fn value(&mut self, depth: usize) -> Result<(), String> {
+        if depth > MAX_DEPTH {
+            return Err("Unable to parse JSON string".into());
+        }
+        match self.next {
+            Token::End => Err("Unexpected EOF".into()),
+            Token::Word(word) => Err(format!("Unexpected identifier \"{word}\"")),
+            Token::Str | Token::Plain => self.advance(),
+            Token::Sign('{') => {
+                self.advance()?;
+                let mut otherwise = "Expected '}'";
+                if self.next == Token::Sign('}') {
+                    return self.advance();
+                }
+                loop {
+                    if self.next != Token::Str {
+                        return Err(otherwise.into());
+                    }
+                    self.advance()?;
+                    if self.next != Token::Sign(':') {
+                        return Err("Expected ':' before value in object property definition".into());
+                    }
+                    self.advance()?;
+                    self.value(depth + 1)?;
+                    match self.next {
+                        Token::Sign(',') => self.advance()?,
+                        Token::Sign('}') => return self.advance(),
+                        _ => return Err("Expected '}'".into()),
+                    }
+                    otherwise = "Property name must be a string literal";
+                }
+            }
+            Token::Sign('[') => {
+                self.advance()?;
+                if self.next == Token::Sign(']') {
+                    return self.advance();
+                }
+                loop {
+                    self.value(depth + 1)?;
+                    match self.next {
+                        Token::Sign(',') => self.advance()?,
+                        Token::Sign(']') => return self.advance(),
+                        _ => return Err("Expected ']'".into()),
+                    }
+                    if self.next == Token::Sign(']') {
+                        return Err("Unexpected comma at the end of array expression".into());
+                    }
+                }
+            }
+            Token::Sign(sign) => Err(format!("Unexpected token '{sign}'")),
+        }
+    }
+}
+
+/// A character as JavaScriptCore shows it there: its first UTF-16 unit, half
+/// a pair being written as U+FFFD.
+fn first_unit(c: char) -> char {
+    if c > '\u{ffff}' {
+        '\u{fffd}'
+    } else {
+        c
+    }
+}
+
+/// The length of the number `text` starts with.
+fn number_length(text: &str) -> Result<usize, String> {
+    let bytes = text.as_bytes();
+    let digits = |from: usize| bytes[from..].iter().take_while(|b| b.is_ascii_digit()).count();
+    let mut at = usize::from(bytes[0] == b'-');
+    at += match bytes.get(at) {
+        Some(b'0') => 1,
+        Some(b'1'..=b'9') => digits(at),
+        _ => return Err("Invalid number".into()),
+    };
+    if bytes.get(at) == Some(&b'.') {
+        match digits(at + 1) {
+            0 => return Err("Invalid digits after decimal point".into()),
+            n => at += 1 + n,
+        }
+    }
+    if matches!(bytes.get(at), Some(b'e' | b'E')) {
+        let sign = usize::from(matches!(bytes.get(at + 1), Some(b'+' | b'-')));
+        // Without digits after it, the `e` is no part of the number.
+        match digits(at + 1 + sign) {
+            0 => {}
+            n => at += 1 + sign + n,
+        }
+    }
+    Ok(at)
+}
+
+/// The length of the string `text` starts with, quotes included.
+fn string_length(text: &str) -> Result<usize, String> {
+    let mut chars = text.char_indices().skip(1);
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '"' => return Ok(at + 1),
+            '\0'..='\u{1f}' => break,
+            '\\' => match chars.next() {
+                None => break,
+                Some((_, '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't')) => {}
+                Some((at, 'u')) => {
+                    let units: Vec<u16> = text[at + 1..].chars().take(4).collect::<String>().encode_utf16().take(4).collect();
+                    let four = String::from_utf16_lossy(&units);
+                    if units.len() < 4 {
+                        return Err("\\u must be followed by 4 hex digits".into());
+                    }
+                    if !four.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return Err(format!("\"\\u{four}\" is not a valid unicode escape"));
+                    }
+                    chars.nth(3);
+                }
+                Some((_, other)) => return Err(format!("Invalid escape character {}", first_unit(other))),
+            },
+            _ => {}
+        }
+    }
+    Err("Unterminated string".into())
+}
+
 struct Parser<'a> {
     bytes: &'a [u8],
     text: &'a str,
@@ -824,5 +997,32 @@ mod tests {
         assert_eq!(js_round(-2.5), -2.0);
         assert_eq!(js_round(0.49999999999999994), 0.0);
         assert_eq!(js_round(79.5), 80.0);
+    }
+
+    /// Compared with the bun that is installed: ONENOTE_FUZZ and
+    /// ONENOTE_FUZZ_SEED as in render.rs.
+    #[test]
+    fn complaints_are_the_runtime_s() {
+        let file = std::env::temp_dir().join(format!("onenote-cli-json-{}.txt", std::process::id()));
+        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("parity").join("json-errors.ts");
+        let [count, seed] = [("ONENOTE_FUZZ", "20000"), ("ONENOTE_FUZZ_SEED", "1")].map(|(name, value)| std::env::var(name).unwrap_or(value.into()));
+        let status = std::process::Command::new("bun").arg(&script).arg(&file).args([&count, &seed]).status().expect("bun, to ask it");
+        assert!(status.success(), "{status}");
+        let lines = std::fs::read_to_string(&file).unwrap();
+        let _ = std::fs::remove_file(&file);
+        let mut different = Vec::new();
+        for line in lines.lines() {
+            let Json::Arr(case) = parse(line).unwrap() else { panic!("{line}") };
+            let [text, expected] = [0, 1].map(|at| case[at].as_str().unwrap());
+            assert!(parse_any(text).is_err(), "{text:?}");
+            let made = if text.is_empty() { "JSON Parse error: Unexpected EOF".into() } else { format!("JSON Parse error: {}", complaint(text)) };
+            if made != expected {
+                different.push(format!("{text:?}\n  here {made:?}\n  bun  {expected:?}"));
+            }
+        }
+        // Too deep to be read here, and no reason to run out of stack.
+        assert_eq!(complaint(&"[".repeat(1_000_000)), "Unable to parse JSON string");
+        println!("{} texts that are not JSON", lines.lines().count());
+        assert!(different.is_empty(), "{} complaints differ:\n{}", different.len(), different[..different.len().min(20)].join("\n"));
     }
 }
