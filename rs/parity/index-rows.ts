@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 
 const [file] = process.argv.slice(2);
-if (!file || !fs.existsSync(file)) {
+if (!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
   console.log("no index");
   process.exit(0);
 }

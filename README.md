@@ -98,7 +98,8 @@ onenote rm <ref> --sha=<4-char>               # confirm deletion with content sh
 onenote init                                  # first-run setup
 
 # Search
-onenote sync                # Download and cache all sections
+onenote sync                # Download and cache all sections (exit code 1 when an account fails)
+onenote reindex             # Rebuild the search index from the cached sections, offline
 onenote search <query>      # Full-text page-level search (local)
 onenote search <query> -o   # Online section-level search (Graph API)
 ```

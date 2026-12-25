@@ -5,7 +5,7 @@
 //! It takes minutes, shows what it does and leaves files, so nothing is
 //! handed back once it has begun. `prepare` finds out before that whether it
 //! can all be done here. What goes wrong later ends the account it happened
-//! in, without a word in `onenote sync`: that is the TypeScript's way.
+//! in; the others are still synced, and `run` returns which failed and why.
 
 use std::path::{Path, PathBuf};
 
@@ -83,10 +83,18 @@ fn told(fail: Fail) -> String {
     fail.message().unwrap_or_else(|| "The access token is gone. Run the command again.".into())
 }
 
+/// `SyncFailure`: an account that could not be synced to the end, and why.
+pub struct Failure {
+    pub account: String,
+    pub message: String,
+}
+
 /// `syncCache`. From here on nothing is handed back.
-pub fn run(plan: &Plan, graph: &Graph, places: &Places, filter: &Filter, out: &mut Progress) {
+pub fn run(plan: &Plan, graph: &Graph, places: &Places, filter: &Filter, out: &mut Progress) -> Vec<Failure> {
+    let mut failures = Vec::new();
     let Some(first) = plan.all.first() else {
-        return out.log("No accounts logged in. Run `onenote auth login` first.");
+        out.log("No accounts logged in. Run `onenote auth login` first.");
+        return failures;
     };
     cache::migrate(places, &first.username, &mut |text| out.log(text));
     let accounts = &plan.chosen;
@@ -94,7 +102,8 @@ pub fn run(plan: &Plan, graph: &Graph, places: &Places, filter: &Filter, out: &m
     if accounts.is_empty() {
         let text = format!("No account matches --account={}. Available: {}", filter.account.as_deref().unwrap_or("undefined"), names(&plan.all));
         out.log(&text);
-        return out.emit(Event::Hint { text: &text });
+        out.emit(Event::Hint { text: &text });
+        return failures;
     }
     if filter.account.as_deref().is_none_or(str::is_empty) && plan.all.len() > 1 {
         out.emit(Event::Hint { text: &format!("{} accounts \u{2014} limit with --account=<email>", plan.all.len()) });
@@ -107,9 +116,11 @@ pub fn run(plan: &Plan, graph: &Graph, places: &Places, filter: &Filter, out: &m
         out.log(&format!("\n=== {email} ==="));
         if let Err(message) = (Sync { graph, places, email }).account(filter, out) {
             out.log(&format!("  [error] {email}: {message}"));
+            failures.push(Failure { account: email.clone(), message });
         }
     }
     graph.use_account(None);
+    failures
 }
 
 /// A section to sync.
@@ -446,6 +457,7 @@ impl Sync<'_> {
         let (notebook, section) = (work.notebook, work.name.as_str());
         let kept = inside(&work.dir, &format!("{section}.json"))?;
         if is_fresh(&kept, &work.last_modified) {
+            cache::put_back(db, &kept, section, notebook, self.email).map_err(cache::message)?;
             let what = self.freshen(db, work, path, &count, out)?;
             out.emit(Event::Done { notebook, section, pages: 0, status: Status::Skipped });
             return Ok(what);
@@ -523,7 +535,7 @@ impl Sync<'_> {
     fn freshen(&self, db: &Connection, work: &Work, path: &str, count: &Count, out: &mut Progress) -> Done<What> {
         let (notebook, section) = (work.notebook, work.name.as_str());
         let tagged: i64 = db
-            .query_row("SELECT COUNT(*) as c FROM pages WHERE section=? AND notebook=? AND tag_lines IS NOT NULL", [section, notebook], |row| row.get(0))
+            .query_row("SELECT COUNT(*) as c FROM pages WHERE section=? AND notebook=? AND account IS ? AND tag_lines IS NOT NULL", [section, notebook, self.email], |row| row.get(0))
             .map_err(cache::message)?;
         if tagged > 0 {
             return Ok(What::Skipped);
@@ -541,9 +553,9 @@ impl Sync<'_> {
             out.emit(Event::Tags { count: tags.len() });
             let put = || -> rusqlite::Result<()> {
                 let all = db.unchecked_transaction()?;
-                let mut update = all.prepare("UPDATE pages SET tags=?, tag_lines=?, has_todo=?, has_done=?, account=COALESCE(account, ?), last_modified=COALESCE(last_modified, ?) WHERE page_guid=? AND section=? AND notebook=?")?;
+                let mut update = all.prepare("UPDATE pages SET tags=?, tag_lines=?, has_todo=?, has_done=?, account=COALESCE(account, ?), last_modified=COALESCE(last_modified, ?) WHERE page_guid=? AND section=? AND notebook=? AND account IS ?")?;
                 for (guid, info) in &tags {
-                    update.execute(params![info.column(), info.lines_column(), info.has("to-do"), info.has("to-do:completed"), self.email, work.last_modified, guid, section, notebook])?;
+                    update.execute(params![info.column(), info.lines_column(), info.has("to-do"), info.has("to-do:completed"), self.email, work.last_modified, guid, section, notebook, self.email])?;
                 }
                 drop(update);
                 all.commit()
@@ -605,6 +617,9 @@ fn stored(s: &Section, size: usize) -> String {
     out.push('{');
     field(&mut out, "section", s.section);
     field(&mut out, "notebook", s.notebook);
+    if let Some(account) = s.account {
+        field(&mut out, "account", account);
+    }
     field(&mut out, "webUrl", s.web_url);
     field(&mut out, "lastModified", s.last_modified.unwrap_or(""));
     out.push_str(",\"pages\":[");

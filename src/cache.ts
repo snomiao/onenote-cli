@@ -830,13 +830,16 @@ function upsertSectionToIndex(
   };
 
   db.transaction(() => {
+    // Only this account's pages, and those nobody knows the account of: another
+    // account may have a section of the same name in a notebook of the same name.
+    const ofSection = [section, notebook, accountEmail ?? null];
     // Remove old FTS entries first (content table requires explicit delete)
     db.run(
       `INSERT INTO pages_fts(pages_fts, rowid, title, body)
-       SELECT 'delete', id, title, body FROM pages WHERE section=? AND notebook=?`,
-      [section, notebook]
+       SELECT 'delete', id, title, body FROM pages WHERE section=? AND notebook=? AND (account IS NULL OR account IS ?)`,
+      ofSection
     );
-    db.run("DELETE FROM pages WHERE section=? AND notebook=?", [section, notebook]);
+    db.run("DELETE FROM pages WHERE section=? AND notebook=? AND (account IS NULL OR account IS ?)", ofSection);
 
     const insert = db.prepare(
       "INSERT INTO pages(section, notebook, title, body, web_url, page_guid, has_todo, has_done, tags, tag_lines, account, last_modified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -865,10 +868,46 @@ function upsertSectionToIndex(
     // Rebuild FTS for this section from the pages table
     db.run(
       `INSERT INTO pages_fts(rowid, title, body)
-       SELECT id, title, body FROM pages WHERE section=? AND notebook=?`,
-      [section, notebook]
+       SELECT id, title, body FROM pages WHERE section=? AND notebook=? AND account IS ?`,
+      ofSection
     );
   })();
+}
+
+/** Puts a section into the index from the `.json` file a sync has kept, and the `.one` file beside it. */
+async function indexStoredSection(db: Database, jsonPath: string, data: any, accountEmail?: string): Promise<void> {
+  let binBuf: Buffer | undefined;
+  try { binBuf = await readFile(jsonPath.replace(/\.json$/, ".one")); } catch {}
+  upsertSectionToIndex(
+    db, data.section, data.notebook, data.pages ?? [], data.webUrl ?? "",
+    binBuf, data.anchors, data.officialPages,
+    undefined, accountEmail, data.lastModified ?? undefined
+  );
+}
+
+/**
+ * The `.json` file of every section in the cache: <account>/<notebook>/, and
+ * <notebook>/ from before there were accounts. `account` is the name of the
+ * account's directory.
+ */
+async function listStoredSections(): Promise<{ jsonPath: string; account?: string }[]> {
+  const found: { jsonPath: string; account?: string }[] = [];
+  const isDirectory = async (path: string) => {
+    try { return (await stat(path)).isDirectory(); } catch { return false; }
+  };
+  for (const top of await readdir(CACHE_DIR)) {
+    const topDir = join(CACHE_DIR, top);
+    if (!(await isDirectory(topDir))) continue;
+    for (const name of await readdir(topDir).catch(() => [])) {
+      const path = join(topDir, name);
+      if (await isDirectory(path)) {
+        for (const file of await readdir(path).catch(() => [])) {
+          if (file.endsWith(".json")) found.push({ jsonPath: join(path, file), account: top });
+        }
+      } else if (name.endsWith(".json")) found.push({ jsonPath: path });
+    }
+  }
+  return found;
 }
 
 export type SyncEmit = (ev: import("./sync-ui").SyncEvent) => void;
@@ -921,11 +960,14 @@ async function migrateLegacyCacheToAccount(accountEmail: string, log: (msg: stri
   }
 }
 
+/** An account that could not be synced to the end, and why. */
+export type SyncFailure = { account: string; message: string };
+
 export async function syncCache(
   onProgress?: (msg: string) => void,
   emit?: SyncEmit,
   filter?: SyncFilter
-): Promise<void> {
+): Promise<SyncFailure[]> {
   await ensureDir(CACHE_DIR);
   await ensureDir(join(PKG_ROOT, ".onenote"));
   const log = onProgress ?? console.log;
@@ -933,7 +975,7 @@ export async function syncCache(
   const allAccounts = await listAccounts();
   if (allAccounts.length === 0) {
     log("No accounts logged in. Run `onenote auth login` first.");
-    return;
+    return [];
   }
 
   // One-time migration: move legacy caches (.onenote/cache/<nb>/) into the first account's namespace
@@ -944,7 +986,7 @@ export async function syncCache(
     const msg = `No account matches --account=${filter?.account}. Available: ${allAccounts.map((a) => a.username).join(", ")}`;
     log(msg);
     emit?.({ type: "hint", text: msg });
-    return;
+    return [];
   }
 
   // Progressively hint how to narrow the run (useful in non-TTY / agent contexts).
@@ -954,6 +996,7 @@ export async function syncCache(
 
   log(`Syncing ${accounts.length} account${accounts.length > 1 ? "s" : ""}: ${accounts.map((a) => a.username).join(", ")}`);
 
+  const failures: SyncFailure[] = [];
   let idx = 0;
   for (const account of accounts) {
     idx++;
@@ -963,10 +1006,13 @@ export async function syncCache(
     try {
       await syncAccountCache(account.username, log, emit, filter);
     } catch (err) {
-      log(`  [error] ${account.username}: ${(err as Error).message}`);
+      const { message } = err as Error;
+      log(`  [error] ${account.username}: ${message}`);
+      failures.push({ account: account.username, message });
     }
   }
   setCurrentAccount(undefined);
+  return failures;
 }
 
 /** HTML-only sync for personal OneDrive accounts (no .one binary access).
@@ -1102,10 +1148,15 @@ async function syncAccountCache(
 
   // Query for sections that already have tag_lines populated (to skip retagging them)
   const taggedSectionsStmt = db.prepare(
-    "SELECT COUNT(*) as c FROM pages WHERE section=? AND notebook=? AND tag_lines IS NOT NULL"
+    "SELECT COUNT(*) as c FROM pages WHERE section=? AND notebook=? AND account IS ? AND tag_lines IS NOT NULL"
   );
   const hasTagLines = (section: string, notebook: string): boolean =>
-    ((taggedSectionsStmt.get(section, notebook) as { c: number } | null)?.c ?? 0) > 0;
+    ((taggedSectionsStmt.get(section, notebook, accountEmail) as { c: number } | null)?.c ?? 0) > 0;
+  const indexedSectionsStmt = db.prepare(
+    "SELECT COUNT(*) as c FROM pages WHERE section=? AND notebook=? AND account IS ?"
+  );
+  const isIndexed = (section: string, notebook: string): boolean =>
+    ((indexedSectionsStmt.get(section, notebook, accountEmail) as { c: number } | null)?.c ?? 0) > 0;
 
   for (const { nb, sec, nbDir, cachePath } of allSections) {
       // Personal account / API-only sections: HTML-only sync (no binary download)
@@ -1129,15 +1180,21 @@ async function syncAccountCache(
 
       // Incremental sync: skip if cache is fresh AND source hasn't changed
       let cacheIsFresh = false;
+      let cached: any;
       try {
         const raw = await readFile(cachePath, "utf-8");
-        const cached = JSON.parse(raw);
+        cached = JSON.parse(raw);
         if (cached.lastModified && sec.lastModified && cached.lastModified >= sec.lastModified) {
           cacheIsFresh = true;
         }
       } catch {}
 
       if (cacheIsFresh) {
+        // The index may have lost the section (removed, or rebuilt without it):
+        // it is put back from the files.
+        if (!isIndexed(sec.name, nb.displayName)) {
+          await indexStoredSection(db, cachePath, { ...cached, section: sec.name, notebook: nb.displayName }, accountEmail);
+        }
         // Still run a light-weight tag refresh if DB doesn't have tag_lines for this section
         if (!hasTagLines(sec.name, nb.displayName)) {
           const webUrl = await getSectionWebUrl(sec.drivePath);
@@ -1155,7 +1212,7 @@ async function syncAccountCache(
               if (htmlTags.size > 0) {
                 emit?.({ type: "tags", count: htmlTags.size });
                 const updateStmt = db.prepare(
-                  "UPDATE pages SET tags=?, tag_lines=?, has_todo=?, has_done=?, account=COALESCE(account, ?), last_modified=COALESCE(last_modified, ?) WHERE page_guid=? AND section=? AND notebook=?"
+                  "UPDATE pages SET tags=?, tag_lines=?, has_todo=?, has_done=?, account=COALESCE(account, ?), last_modified=COALESCE(last_modified, ?) WHERE page_guid=? AND section=? AND notebook=? AND account IS ?"
                 );
                 db.transaction(() => {
                   for (const [guid, info] of htmlTags) {
@@ -1163,7 +1220,7 @@ async function syncAccountCache(
                     const linesStr = info.lines.length > 0 ? JSON.stringify(info.lines) : null;
                     const hasTodo = info.tags.includes("to-do") ? 1 : 0;
                     const hasDone = info.tags.includes("to-do:completed") ? 1 : 0;
-                    updateStmt.run(tagsStr, linesStr, hasTodo, hasDone, accountEmail, sec.lastModified ?? null, guid, sec.name, nb.displayName);
+                    updateStmt.run(tagsStr, linesStr, hasTodo, hasDone, accountEmail, sec.lastModified ?? null, guid, sec.name, nb.displayName, accountEmail);
                   }
                 })();
               }
@@ -1224,6 +1281,7 @@ async function syncAccountCache(
       const cacheData = {
         section: sec.name,
         notebook: nb.displayName,
+        account: accountEmail,
         webUrl,
         lastModified: sec.lastModified,
         pages: pages.map((p: any) => ({
@@ -1630,27 +1688,7 @@ export async function searchLocal(
   }
 
   // File-scan fallback (used before first sync or if DB is missing)
-  let nbDirs: string[];
-  try {
-    nbDirs = await readdir(CACHE_DIR);
-  } catch {
-    return [];
-  }
-
-  const jsonPaths: string[] = [];
-  for (const nbName of nbDirs) {
-    const nbDir = join(CACHE_DIR, nbName);
-    try {
-      const s = await stat(nbDir);
-      if (!s.isDirectory()) continue;
-      const files = await readdir(nbDir);
-      for (const file of files) {
-        if (file.endsWith(".json")) jsonPaths.push(join(nbDir, file));
-      }
-    } catch {
-      continue;
-    }
-  }
+  const jsonPaths = (await listStoredSections().catch(() => [])).map(({ jsonPath }) => jsonPath);
 
   const CONCURRENCY = 20;
   const allResults: CachedPage[] = [];
@@ -1666,6 +1704,18 @@ export async function searchLocal(
 export async function rebuildSearchIndex(onProgress?: (msg: string) => void): Promise<void> {
   const log = onProgress ?? console.log;
   await ensureDir(join(PKG_ROOT, ".onenote"));
+  // The files of an older version do not say whose they are; the name of the
+  // account's directory is not its email, but the old index has that.
+  const emails = new Map<string, string>();
+  try {
+    const old = new Database(SEARCH_DB_PATH, { readwrite: true });
+    try {
+      const rows = old.query("SELECT DISTINCT account FROM pages WHERE typeof(account) = 'text' ORDER BY account").all() as { account: string }[];
+      for (const { account } of rows) emails.set(accountDirName(account), account);
+    } finally {
+      old.close();
+    }
+  } catch {}
   // Drop and recreate: contentless FTS5 DELETE has no effect on the posting list,
   // and pages table truncation doesn't sync to FTS shadow tables.
   const { unlink } = await import("node:fs/promises");
@@ -1674,37 +1724,20 @@ export async function rebuildSearchIndex(onProgress?: (msg: string) => void): Pr
   }
   const db = openSearchDb();
 
-  let nbDirs: string[];
+  let stored: Awaited<ReturnType<typeof listStoredSections>>;
   try {
-    nbDirs = await readdir(CACHE_DIR);
+    stored = await listStoredSections();
   } catch {
     db.close();
     return;
   }
 
   let count = 0;
-  for (const nbName of nbDirs) {
-    const nbDir = join(CACHE_DIR, nbName);
+  for (const { jsonPath, account } of stored) {
     try {
-      const s = await stat(nbDir);
-      if (!s.isDirectory()) continue;
-      const files = await readdir(nbDir);
-      for (const file of files) {
-        if (!file.endsWith(".json")) continue;
-        try {
-          const jsonPath = join(nbDir, file);
-          const raw = await readFile(jsonPath, "utf-8");
-          const data = JSON.parse(raw);
-          let binBuf: Buffer | undefined;
-          try { binBuf = await readFile(jsonPath.replace(/\.json$/, ".one")); } catch {}
-          upsertSectionToIndex(
-            db, data.section, data.notebook, data.pages ?? [], data.webUrl ?? "",
-            binBuf, data.anchors, data.officialPages,
-            undefined, data.account ?? undefined, data.lastModified ?? undefined
-          );
-          count++;
-        } catch {}
-      }
+      const data = JSON.parse(await readFile(jsonPath, "utf-8"));
+      await indexStoredSection(db, jsonPath, data, data.account ?? (account && emails.get(account)));
+      count++;
     } catch {}
   }
 

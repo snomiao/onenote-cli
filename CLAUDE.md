@@ -35,7 +35,7 @@ Destructive operations (anything that deletes or overwrites user content in OneN
 ## Cache paths
 All CLI caches live at **package root** (`<pkg>/.onenote/`), NOT cwd. The CLI is project-agnostic — caches must survive across `cd` and not pollute user directories. Resolve via `dirname(import.meta.dir)` in `src/*.ts`.
 
-- `<pkg>/.onenote/cache/<notebook>/<section>.{json,one}` — full section sync (`onenote sync`)
+- `<pkg>/.onenote/cache/<account>/<notebook>/<section>.{json,one}` — full section sync (`onenote sync`); `<account>` is the email with unsafe characters as `_`. `onenote reindex` also reads the older `<notebook>/` layout
 - `<pkg>/.onenote/notebooks.json` — notebook metadata list (24h TTL), used for name→id resolution
 - `<pkg>/.onenote/assets/` — downloaded resource files (images/PDFs) referenced by `onenote read`
 - `~/.onenote-cli/` — user-level state (MSAL token cache, config)

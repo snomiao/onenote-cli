@@ -471,7 +471,8 @@ fn first_sync(places: &cache::Places, machine: &Machine) -> Result<(), HandBack>
     console.live();
     console.log("Cache is empty. Syncing notebooks...");
     match plan {
-        Ok(plan) => sync::run(&plan, &graph, places, &filter, &mut Progress::Log),
+        // (What failed is printed there, and the search goes on with the rest.)
+        Ok(plan) => drop(sync::run(&plan, &graph, places, &filter, &mut Progress::Log)),
         Err(notice) => {
             console.error(notice.strip_suffix('\n').unwrap_or(&notice))?;
             std::process::exit(1);

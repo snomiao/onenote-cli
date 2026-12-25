@@ -197,7 +197,8 @@ function answer(url) {
 }
 const graph = await listen((req, res) => {
   const { authorization = "(none)" } = req.headers;
-  play.asked.push(`${req.method} ${req.url} ${authorization}${req.headers["content-type"] ? ` ${req.headers["content-type"]}` : ""}`);
+  // (A request to the sign-in service has a random id.)
+  play.asked.push(`${req.method} ${req.url.replace(/client-request-id=[0-9a-f-]+/, "client-request-id=<id>")} ${authorization}${req.headers["content-type"] ? ` ${req.headers["content-type"]}` : ""}`);
   const fault = play.faults?.find((f) => decodeURIComponent(req.url).includes(f.at) && (f.times === undefined || f.times-- > 0));
   if (fault?.drop) return req.socket.destroy();
   const send = () => reply(res, fault?.reply ?? answer(req.url));
@@ -306,9 +307,11 @@ function check(name, what, a, b) {
 /**
  * One situation: `steps` are command lines (or functions that change
  * something) in one home directory, run by each side. `once`: how often the
- * same was asked is not compared.
+ * same was asked is not compared. `expect`: what both sides have to say or
+ * leave, as [what, wanted, found] made of the outputs of the commands; it
+ * fails where they are wrong in the same way.
  */
-async function situation(name, { world: of, steps, sign, faults, pageSize, env, own, terminal, compare = (text) => text, once } = {}) {
+async function situation(name, { world: of, steps, sign, faults, pageSize, env, own, terminal, compare = (text) => text, once, expect } = {}) {
   if (!name.includes(only)) return;
   const ends = {};
   for (const side of ["typescript", "binary"]) {
@@ -333,6 +336,9 @@ async function situation(name, { world: of, steps, sign, faults, pageSize, env, 
   ends.typescript.forEach((ts, n) => {
     for (const what of Object.keys(ts)) good = check(`${name}, command ${n + 1}`, what, ts[what], ends.binary[n][what]) && good;
   });
+  for (const side of expect ? ["typescript", "binary"] : []) {
+    for (const [what, wanted, found] of expect(ends[side])) good = check(`${name}, ${side}`, `${what} (wanted, found)`, String(wanted), String(found)) && good;
+  }
   done++;
   if (show || !good) console.log(`${good ? "ok" : "FAILED"}: ${name}`);
   if (show) for (const [n, output] of ends.binary.entries()) console.log(`--- ${n + 1}: ${steps.filter((s) => typeof s !== "function")[n].join(" ")} (exit ${output.code})\n${output.stdout}${output.stderr}`);
@@ -344,7 +350,7 @@ const touch = (n) => (_, play) => {
   file.bytes = Buffer.concat([file.bytes, Buffer.from("\0\0\0a new plan was written\0", "utf16le")]);
 };
 const cacheOf = (at) => path.join(at.root, ".onenote", "cache");
-/** The layout from before there were accounts, which `reindex` and the search without an index read. */
+/** The layout from before there were accounts, which `reindex` and the search without an index read as well. */
 const flat = (at) => {
   const account = path.join(cacheOf(at), "alice_contoso.example");
   for (const notebook of fs.readdirSync(account)) fs.renameSync(path.join(account, notebook), path.join(cacheOf(at), notebook));
@@ -353,15 +359,53 @@ const flat = (at) => {
 const removeIndex = (at) => {
   for (const end of ["", "-wal", "-shm"]) fs.rmSync(path.join(at.root, ".onenote", `search.db${end}`), { force: true });
 };
+/** Section files as versions before this one wrote them: they do not say whose they are. */
+const withoutAccount = (at) => {
+  for (const file of fs.readdirSync(cacheOf(at), { recursive: true })) {
+    if (!file.endsWith(".json")) continue;
+    const kept = JSON.parse(fs.readFileSync(path.join(cacheOf(at), file), "utf8"));
+    delete kept.account;
+    fs.writeFileSync(path.join(cacheOf(at), file), JSON.stringify(kept));
+  }
+};
+/** The pages in the index after a command: whose, where, which. */
+const indexed = ({ left }) =>
+  left.split("\n").filter((line) => line.startsWith('{"section":')).map((line) => JSON.parse(line)).map((page) => `${page.account} ${page.notebook}/${page.section} ${page.page_guid}`).sort().join("\n");
+const tagged = ({ left }) => left.split("\n").filter((line) => line.startsWith('{"section":') && JSON.parse(line).tags).length;
+const pagesOf = (output, account) => indexed(output).split("\n").filter((line) => line.startsWith(`${account} `)).map((line) => line.slice(account.length)).join("\n");
+const rebuilt = (count) => `Search index rebuilt: ${count} sections indexed.\n`;
+const [ALICE, BOB] = ["alice@contoso.example", "bob@outlook.example"];
 const SYNC = ["sync"];
 const small = world(seed);
+
+/** The screen after `text`, as far as the two programs use a terminal. */
+function screen(text) {
+  const rows = [[]];
+  let [y, x] = [0, 0];
+  for (const [whole, params, end, other] of text.matchAll(/\x1b\[([?\d;]*)([A-Za-z])|([\s\S])/gu)) {
+    const n = Number(params || 1);
+    if (end === "A") y = Math.max(0, y - n);
+    else if (end === "G") x = n - 1;
+    else if (end === "K") rows[y] = params === "2" ? [] : rows[y].slice(0, x);
+    else if (end === "J") {
+      rows.length = y + 1;
+      rows[y] = rows[y].slice(0, x);
+    } else if (end === "m" || end === "h" || end === "l") continue;
+    else if (end) throw new Error(`a sequence the test does not know: ${JSON.stringify(whole)}`);
+    else if (other === "\r") x = 0;
+    else if (other === "\n") {
+      if (++y === rows.length) rows.push([]);
+    } else rows[y][x++] = other;
+  }
+  return rows.map((row) => Array.from(row, (c) => c ?? " ").join("").trimEnd()).join("\n").trimEnd();
+}
 
 // ── situations ───────────────────────────────────────────────────────────────
 
 await situation("sync: twice, then after a change", { world: small, steps: [SYNC, SYNC, touch(1), SYNC] });
 await situation("sync: many files", { world: world(seed + 1, { files: 25 }), steps: [SYNC], pageSize: 2 });
 await situation("sync: large files", { world: world(seed + 2, { files: 2, section: { pages: 12, length: 1500 } }), steps: [SYNC] });
-await situation("sync: two accounts, the same notebooks", { world: small, sign: "config,alice,bob", steps: [SYNC, ["sync", "-a", "BOB@"], ["sync", "--account", "nobody"]] });
+await situation("sync: two accounts, the same notebooks", { world: small, sign: "config,alice,bob", steps: [SYNC, ["sync", "-a", "BOB@"], ["sync", "--account", "nobody"]], expect: ([first]) => [["the pages of the second account and of the first", pagesOf(first, BOB), pagesOf(first, ALICE)], ["that there are some", true, pagesOf(first, ALICE) !== ""]] });
 await situation("sync: filters", { world: small, steps: [["sync", "-n", "wORK"], ["sync", "-n", "nope"], ["sync", "-n", "team", "-s", " 1"], ["sync", "--section", "nope"]] });
 await situation("sync: a cache directory of its own", { world: small, env: (at) => ({ ONENOTE_CACHE_DIR: path.join(at.home, "kept", "here") }), own: (at) => path.join(at.home, "kept", "here"), steps: [SYNC, SYNC] });
 await situation("sync: nobody is signed in", { world: small, sign: "config,empty-cache", steps: [SYNC, ["search", "plan"]] });
@@ -409,7 +453,8 @@ await situation("sync: odd notebook addresses", { world: odd, steps: [SYNC, SYNC
 await situation("search: synced first, odd notebook addresses", { world: odd, steps: [["search", "plan"]] });
 const none = structuredClone(small);
 none.notebooks[0].links.oneNoteWebUrl.href = "https://no host/Documents/x";
-await situation("sync: a notebook address that is none", { world: none, steps: [SYNC] });
+// (Which address it was, the runtime's message does not say.)
+await situation("sync: a notebook address that is none", { world: none, steps: [SYNC], compare: (text) => text.replace(/"[^"]*" cannot be parsed as a URL\./, "Invalid URL"), expect: ([first]) => [["exit code", 1, first.code]] });
 
 const fault = (name, faults, steps = [SYNC, SYNC], more) => situation(`sync: ${name}`, { world: small, faults, steps, ...more });
 await fault("a file is not to be had", [{ at: ":/content", times: 1, reply: missing }]);
@@ -425,7 +470,71 @@ await fault("a page's HTML is not to be had", [{ at: "/onenote/pages/", times: 4
 await fault("a file on a host without TLS", [{ at: ":/content", times: 1, reply: { status: 302, headers: { location: "/v1.0/me/drive/root:/nowhere:/content" } } }]);
 await situation("sync: tags that came later", { world: small, faults: [{ at: "/onenote/pages/", times: 100, reply: missing }], steps: [SYNC, (_, play) => (play.faults = []), SYNC, SYNC] });
 
-await situation("reindex: files under an account", { world: small, steps: [SYNC, ["reindex"], ["search", "plan"]] });
+// An account that fails is named, with the reason, and the exit code is 1;
+// the others are still synced.
+const refused = { reply: { status: 403, json: { error: { code: "accessDenied", message: "not today" } } } };
+await situation("sync: one account of two fails", {
+  world: small, sign: "config,alice,bob", faults: [{ at: "/onenote/notebooks", times: 1, ...refused }], steps: [SYNC, SYNC],
+  expect: ([first, second]) => [
+    ["what is said", `Sync failed for ${ALICE}: Graph API 403: not today\n`, first.stderr],
+    ["exit code", 1, first.code],
+    ["pages of the account that failed", "", pagesOf(first, ALICE)],
+    ["that the other one is synced", true, pagesOf(first, BOB) !== ""],
+    ["exit code of the next sync", "0 ", `${second.code} ${second.stderr}`],
+  ],
+});
+await situation("sync: every account fails", {
+  world: small, sign: "config,alice,bob", faults: [{ at: "/onenote/notebooks", ...refused }], steps: [SYNC],
+  expect: ([first]) => [["what is said", `Sync failed for ${ALICE}: Graph API 403: not today\nSync failed for ${BOB}: Graph API 403: not today\n`, first.stderr], ["exit code", 1, first.code]],
+});
+await situation("sync: a sign-in that was withdrawn", {
+  world: small, sign: "config,alice-expired,bob", once: true, steps: [SYNC],
+  faults: [{ at: "/token", reply: { status: 400, json: { error: "invalid_grant", error_description: "AADSTS50173: The grant was revoked.", error_codes: [50173], correlation_id: "c", trace_id: "t" } } }],
+  expect: ([first]) => [["exit code", 1, first.code], ["that the account is named", true, first.stderr.includes(`Sync failed for ${ALICE}: `)], ["that the other one is synced", true, pagesOf(first, BOB) !== ""]],
+});
+// (The binary's message ends with where the index is.)
+await situation("sync: the index cannot be opened", {
+  world: small, compare: (text) => text.replace(/: \S*search\.db$/m, ""), steps: [(at) => fs.mkdirSync(path.join(at.root, ".onenote", "search.db"), { recursive: true }), SYNC],
+  expect: ([first]) => [["exit code", 1, first.code], ["that the account is named", true, first.stderr.startsWith(`Sync failed for ${ALICE}: `)]],
+});
+await situation("sync: an account fails, on a terminal", {
+  world: small, faults: [{ at: "/onenote/notebooks", ...refused }], terminal: true, compare: screen, steps: [SYNC],
+  expect: ([first]) => [["exit code", 1, first.code], ["what is said last", `Sync failed for ${ALICE}: Graph API 403: not today`, first.stdout.trimEnd().split("\n").at(-1)]],
+});
+
+await situation("reindex: files under an account", {
+  world: small, steps: [SYNC, ["reindex"], ["search", "plan"], ["search", "plan", "-a", ALICE], SYNC, SYNC],
+  expect: ([first, reindex, , found, again]) => [
+    ["what is said", rebuilt(6), reindex.stdout],
+    ["the pages after the reindex", indexed(first), indexed(reindex)],
+    ["that the search finds some", false, found.stdout.includes("No results")],
+    ["the tags after the next sync", tagged(first), tagged(again)],
+    ["that there are tags", true, tagged(first) > 0],
+  ],
+});
+await situation("reindex: two accounts, the same notebooks", {
+  world: small, sign: "config,alice,bob", steps: [SYNC, ["reindex"], SYNC],
+  expect: ([first, reindex, again]) => [["what is said", rebuilt(12), reindex.stdout], ["the pages after the reindex", indexed(first), indexed(reindex)], ["the tags after the next sync", tagged(first), tagged(again)]],
+});
+await situation("reindex: files of an older version, which do not say whose they are", {
+  world: small, sign: "config,alice,bob", steps: [SYNC, withoutAccount, ["reindex"], SYNC],
+  expect: ([first, reindex, again]) => [["the pages after the reindex", indexed(first), indexed(reindex)], ["the pages after the next sync", indexed(first), indexed(again)]],
+});
+// What a reindex of an older version left behind: an index without a page,
+// and section files that are up to date.
+await situation("sync: the index has lost its pages", {
+  world: small, sign: "config,alice,bob", steps: [SYNC, withoutAccount, removeIndex, SYNC, ["search", "plan"], removeIndex, ["reindex"], SYNC],
+  expect: ([first, again, , , last]) => [
+    ["the pages after the next sync", indexed(first), indexed(again)],
+    ["the tags after the next sync", tagged(first), tagged(again)],
+    ["how many files were downloaded again", 0, again.asked.split("\n").filter((line) => line.startsWith("FILE")).length],
+    ["the pages after a reindex without the old index and a sync", indexed(first), indexed(last)],
+  ],
+});
+await situation("search: files under an account, without an index", {
+  world: small, steps: [SYNC, removeIndex, ["search", "plan"]],
+  expect: ([, found]) => [["that the search finds some", false, found.stdout.includes("No results")]],
+});
 await situation("reindex: files under notebooks", { world: world(seed + 3, { files: 12 }), steps: [SYNC, flat, ["reindex"], ["search", "plan"], ["search", "#todo"], removeIndex, ["reindex"]] });
 await situation("reindex: nothing is cached", { steps: [["reindex"], (at) => fs.mkdirSync(cacheOf(at)), ["reindex"], ["search", "plan"]] });
 await situation("reindex: files that are none", {
@@ -532,27 +641,6 @@ async function killed() {
 }
 await killed();
 
-/** The screen after `text`, as far as the two programs use a terminal. */
-function screen(text) {
-  const rows = [[]];
-  let [y, x] = [0, 0];
-  for (const [whole, params, end, other] of text.matchAll(/\x1b\[([?\d;]*)([A-Za-z])|([\s\S])/gu)) {
-    const n = Number(params || 1);
-    if (end === "A") y = Math.max(0, y - n);
-    else if (end === "G") x = n - 1;
-    else if (end === "K") rows[y] = params === "2" ? [] : rows[y].slice(0, x);
-    else if (end === "J") {
-      rows.length = y + 1;
-      rows[y] = rows[y].slice(0, x);
-    } else if (end === "m" || end === "h" || end === "l") continue;
-    else if (end) throw new Error(`a sequence the test does not know: ${JSON.stringify(whole)}`);
-    else if (other === "\r") x = 0;
-    else if (other === "\n") {
-      if (++y === rows.length) rows.push([]);
-    } else rows[y][x++] = other;
-  }
-  return rows.map((row) => Array.from(row, (c) => c ?? " ").join("").trimEnd()).join("\n").trimEnd();
-}
 for (const [name, env] of [["on a terminal", {}], ["on a terminal in CI", { CI: "true" }]]) {
   await situation(`sync: ${name}`, { world: world(seed + 7, { files: 2 }), sign: "config,alice,bob", env, terminal: true, compare: screen, steps: [SYNC, SYNC, ["sync", "-n", "nope"]] });
 }

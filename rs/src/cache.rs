@@ -269,9 +269,12 @@ pub fn put_section(db: &Connection, s: &Section) -> rusqlite::Result<()> {
             official.insert(guid, page);
         }
     }
-    let of_section = [s.section, s.notebook];
-    db.execute("INSERT INTO pages_fts(pages_fts, rowid, title, body)\n       SELECT 'delete', id, title, body FROM pages WHERE section=? AND notebook=?", of_section)?;
-    db.execute("DELETE FROM pages WHERE section=? AND notebook=?", of_section)?;
+    // Only this account's pages, and those nobody knows the account of:
+    // another account may have a section of the same name in a notebook of
+    // the same name.
+    let of_section = params![s.section, s.notebook, s.account];
+    db.execute("INSERT INTO pages_fts(pages_fts, rowid, title, body)\n       SELECT 'delete', id, title, body FROM pages WHERE section=? AND notebook=? AND (account IS NULL OR account IS ?)", of_section)?;
+    db.execute("DELETE FROM pages WHERE section=? AND notebook=? AND (account IS NULL OR account IS ?)", of_section)?;
     let mut insert = db.prepare_cached(INSERT)?;
     match s.file {
         Some(file) if !s.anchors.is_empty() => {
@@ -332,7 +335,7 @@ pub fn put_section(db: &Connection, s: &Section) -> rusqlite::Result<()> {
             }
         }
     }
-    db.execute("INSERT INTO pages_fts(rowid, title, body)\n       SELECT id, title, body FROM pages WHERE section=? AND notebook=?", of_section)?;
+    db.execute("INSERT INTO pages_fts(rowid, title, body)\n       SELECT id, title, body FROM pages WHERE section=? AND notebook=? AND account IS ?", of_section)?;
     Ok(())
 }
 
@@ -393,18 +396,40 @@ fn ends_with(name: &std::ffi::OsStr, end: &str) -> bool {
     name.as_encoded_bytes().ends_with(end.as_bytes())
 }
 
-/// The `.json` files one level down: what `reindex` and the search without an
-/// index read. (A sync puts them two levels down, under the account.) `None`
-/// when there is no cache directory.
-fn section_files(cache: &Path) -> Option<Vec<PathBuf>> {
+/// `listStoredSections()`: the `.json` file of every section in the cache,
+/// which `reindex` and the search without an index read:
+/// `<account>/<notebook>/`, and `<notebook>/` from before there were accounts.
+/// With each the name of the account's directory. `None` when there is no
+/// cache directory.
+fn section_files(cache: &Path) -> Option<Vec<(PathBuf, Option<std::ffi::OsString>)>> {
+    let is_dir = |path: &Path| fs::metadata(path).is_ok_and(|meta| meta.is_dir());
     let mut files = Vec::new();
-    for name in names(cache).ok()? {
-        let dir = cache.join(name);
-        if fs::metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
-            files.extend(names(&dir).unwrap_or_default().into_iter().filter(|name| ends_with(name, ".json")).map(|name| dir.join(name)));
+    for top in names(cache).ok()? {
+        let dir = cache.join(&top);
+        if !is_dir(&dir) {
+            continue;
+        }
+        for name in names(&dir).unwrap_or_default() {
+            let path = dir.join(&name);
+            if is_dir(&path) {
+                files.extend(names(&path).unwrap_or_default().into_iter().filter(|name| ends_with(name, ".json")).map(|name| (path.join(name), Some(top.clone()))));
+            } else if ends_with(&name, ".json") {
+                files.push((path, None));
+            }
         }
     }
     Some(files)
+}
+
+/// The accounts an index has pages of, by the name of their directory. The
+/// files of an older version do not say whose they are.
+fn accounts_of(index: &Connection) -> HashMap<String, String> {
+    let read = || -> rusqlite::Result<HashMap<String, String>> {
+        let mut found = index.prepare("SELECT DISTINCT account FROM pages WHERE typeof(account) = 'text' ORDER BY account")?;
+        let emails = found.query_map([], |row| row.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(emails.into_iter().map(|email| (account_dir(&email), email)).collect())
+    };
+    read().unwrap_or_default()
 }
 
 /// `migrateLegacyCacheToAccount`: a cache from before there were accounts
@@ -551,6 +576,41 @@ fn stored(path: &Path) -> Result<Option<Stored>, Odd> {
     }))
 }
 
+/// `indexStoredSection`: puts a section into the index from the files a sync
+/// has kept, within a transaction of the caller's.
+fn put_stored(db: &Connection, path: &Path, stored: &Stored, account: Option<&str>) -> rusqlite::Result<()> {
+    let file = file_beside(path);
+    put_section(
+        db,
+        &Section {
+            section: &stored.section,
+            notebook: &stored.notebook,
+            web_url: &stored.web_url,
+            pages: &stored.pages,
+            file: file.as_deref(),
+            anchors: stored.anchors.as_deref().unwrap_or_default(),
+            official: &stored.official,
+            tags: None,
+            account,
+            last_modified: stored.last_modified.as_deref(),
+        },
+    )
+}
+
+/// Puts a section that has not changed back into an index that has lost it
+/// (removed, or rebuilt without it). A file no sync has written is left out.
+pub fn put_back(db: &Connection, path: &Path, section: &str, notebook: &str, account: &str) -> rusqlite::Result<()> {
+    let indexed: i64 = db.query_row("SELECT COUNT(*) as c FROM pages WHERE section=? AND notebook=? AND account IS ?", [section, notebook, account], |row| row.get(0))?;
+    if indexed > 0 {
+        return Ok(());
+    }
+    let Ok(Some(mut stored)) = stored(path) else { return Ok(()) };
+    (stored.section, stored.notebook) = (section.to_string(), notebook.to_string());
+    let all = db.unchecked_transaction()?;
+    put_stored(&all, path, &stored, Some(account))?;
+    all.commit()
+}
+
 fn file_beside(json: &Path) -> Option<Vec<u8>> {
     fs::read(json.with_extension("one")).ok()
 }
@@ -574,31 +634,17 @@ pub fn reindex(places: &Places) -> Result<String, HandBack> {
     };
     let build = |db: &mut Connection| -> Result<Option<usize>, HandBack> {
         let mut all = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(|_| HandBack)?;
+        let emails = accounts_of(&all);
         all.execute_batch("DROP TABLE IF EXISTS pages_fts; DROP TABLE IF EXISTS pages;").map_err(|_| HandBack)?;
         tables(&all).map_err(|_| HandBack)?;
         let files = section_files(&places.cache);
         let mut count = 0;
-        for path in files.iter().flatten() {
+        for (path, dir) in files.iter().flatten() {
             let Some(stored) = stored(path).map_err(|Odd| HandBack)? else { continue };
-            let file = file_beside(path);
+            let known = || emails.get(dir.as_ref()?.to_str()?).map(String::as_str);
+            let account = stored.account.as_deref().or_else(known);
             let one = all.savepoint().map_err(|_| HandBack)?;
-            put_section(
-                &one,
-                &Section {
-                    section: &stored.section,
-                    notebook: &stored.notebook,
-                    web_url: &stored.web_url,
-                    pages: &stored.pages,
-                    file: file.as_deref(),
-                    anchors: stored.anchors.as_deref().unwrap_or_default(),
-                    official: &stored.official,
-                    tags: None,
-                    account: stored.account.as_deref(),
-                    last_modified: stored.last_modified.as_deref(),
-                },
-            )
-            .and_then(|()| one.commit())
-            .map_err(|_| HandBack)?;
+            put_stored(&one, path, &stored, account).and_then(|()| one.commit()).map_err(|_| HandBack)?;
             count += 1;
         }
         all.commit().map_err(|_| HandBack)?;
@@ -628,7 +674,7 @@ pub struct Hit {
 /// no sync has written is passed over.
 pub fn scan(places: &Places, query: &[u16], late: bool, excerpt: &dyn Fn(&[u16], &[u16]) -> Result<Vec<u16>, HandBack>) -> Result<Vec<Hit>, HandBack> {
     let mut hits = Vec::new();
-    for path in section_files(&places.cache).unwrap_or_default() {
+    for (path, _) in section_files(&places.cache).unwrap_or_default() {
         // (The runtime does not come to an end for a query without a letter.)
         let found = if query.is_empty() { Err(HandBack) } else { scan_file(&path, query, excerpt) };
         match found {

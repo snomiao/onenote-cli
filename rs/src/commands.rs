@@ -387,7 +387,14 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
             let places = cache::places(session.package_root())?;
             let plan = sync::prepare(&places, &filter)?;
             crate::js_fallback::commit();
-            sync::run(&plan, &session.graph, &places, &filter, &mut Progress::new(terminal));
+            let failures = sync::run(&plan, &session.graph, &places, &filter, &mut Progress::new(terminal));
+            if !failures.is_empty() {
+                for sync::Failure { account, message } in failures {
+                    console.error(&format!("Sync failed for {account}: {message}"))?;
+                }
+                console.flush();
+                std::process::exit(1);
+            }
         }
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         "reindex" => console.out(cache::reindex(&cache::places(session.package_root())?)?),
