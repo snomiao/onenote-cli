@@ -18,6 +18,7 @@ mod help;
 mod json;
 mod jsurl;
 mod login;
+mod loopback;
 mod markdown;
 mod paths;
 mod persist;

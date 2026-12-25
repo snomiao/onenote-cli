@@ -472,6 +472,7 @@ add("usage: -h before the command", ["-h", "pages", "rename"], { sign: "" });
 add("usage: help as the last word", ["pages", "append", "help"], { sign: "" });
 add("usage: help wins over the version", ["read", "-v", "-h"], { sign: "" });
 add("usage: --version", ["--version"], { sign: "" });
+add("usage: --version of a global install", ["--version"], { sign: "", env: { ONENOTE_CLI_PACKAGE_ROOT: "<HOME>/global/node_modules/onenote-cli" }, setup: ['sh "<REPO>/rs/parity/global.sh"'], skip: { win32: "Git Bash's ln -s copies the directories" } });
 add("usage: -v after a command", ["pages", "get", "x", "-v"], { sign: "" });
 const LOCALES = "be cs de en es fi fr he hi hu id it ja ko nb nl nn pirate pl pt pt_BR ru th tr uk_UA uz zh_CN zh_TW".split(" ");
 for (const [i, locale] of LOCALES.entries()) {
@@ -918,6 +919,15 @@ signsIn("an account in MSAL's format before tenant profiles", LIST, REFRESHED, {
 signsIn("another authority", LIST, [], { sign: "config-authority,alice", handback: NOT_REFRESHED });
 signsIn("a good token that is due to be refreshed", LIST, REFRESHED, { sign: "config,alice-refresh-due", again: true, handback: "MSAL refreshes it behind the command's back" });
 signsIn("FORCE_COLOR", LIST, REFRESHED, { env: { FORCE_COLOR: "1" }, handback: "an error would not be printed here, and after the refresh there is no way back" });
+
+// auth login, as far as it goes without a browser (rs/parity/login.mjs has
+// the rest).
+const LOGIN = ["auth", "login"];
+make(main, "auth login: the placeholder client id", LOGIN, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+back("auth login: no config.json", "the TypeScript writes one first", LOGIN, { sign: "" });
+add("auth login --help", [...LOGIN, "--help"], { sign: "" });
+back("auth login: --no-all", YARGS, [...LOGIN, "--no-all"], { sign: "config-placeholder" });
+add("auth login: an unknown option", [...LOGIN, "--all"], { sign: "config-placeholder" });
 
 // auth logout
 const LOGOUT = ["auth", "logout"];

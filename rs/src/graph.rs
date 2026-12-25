@@ -65,11 +65,11 @@ impl Fail {
 pub type Res<T> = Result<T, Fail>;
 
 /// `graphBase()`: ONENOTE_GRAPH_BASE when it is `http://127.0.0.1:<port>`
-/// with an optional plain path, otherwise Graph itself. Only the parity
-/// tests set it (rs/parity/graph.mjs).
+/// with an optional plain path and this is a parity run (rs/parity/graph.mjs),
+/// otherwise Graph itself.
 fn base() -> Result<String, HandBack> {
     match std::env::var("ONENOTE_GRAPH_BASE") {
-        Ok(value) if taken(&value) => Ok(value),
+        Ok(value) if taken(&value) && auth::in_test_home()? => Ok(value),
         Ok(_) | Err(std::env::VarError::NotPresent) => Ok(GRAPH.to_string()),
         Err(std::env::VarError::NotUnicode(_)) => Err(HandBack),
     }

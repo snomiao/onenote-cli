@@ -16,6 +16,11 @@
 //! and asks the service every few seconds whether that was done. So does
 //! this. Both leave the cache alone when it comes to nothing.
 //!
+//! `sign_in` is `onenote auth login`: the browser signs in and comes back with
+//! a code (loopback.rs), which is traded in for tokens. All that can hand back
+//! is settled before the address is shown: from then on the user is busy with
+//! this sign-in, and must not be sent to do it again.
+//!
 //! The requests go to one fixed address, https://login.microsoftonline.com
 //! (`LOGIN`), over TLS, follow no redirect, and are the ones msal-node 2.16
 //! sends, field by field (rs/parity/graph.mjs writes them down and the cases
@@ -26,9 +31,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::auth::{self, Cache, Found, Held, Token};
-use crate::console::{self, Errors};
+use crate::console::{self, Console, Errors};
 use crate::graph::{Fail, Res};
 use crate::json::{self, Json, Object};
+use crate::loopback::{self, Loopback};
 use crate::persist::{self, Keeper, Shield};
 use crate::render::encode_uri_component;
 use crate::HandBack;
@@ -37,6 +43,7 @@ use crate::HandBack;
 const LOGIN: &str = "https://login.microsoftonline.com";
 const TOKEN: &str = "/common/oauth2/v2.0/token";
 const DEVICE_CODE: &str = "/common/oauth2/v2.0/devicecode";
+const AUTHORIZE: &str = "/common/oauth2/v2.0/authorize";
 
 /// The version of @azure/msal-node whose requests these are (bun.lock).
 const MSAL_NODE: &str = "2.16.3";
@@ -50,6 +57,7 @@ const COPYING: Duration = Duration::from_secs(100);
 /// `ApiId` of msal-node: what the service is told the program has called.
 const SILENT: &str = "62";
 const DEVICE: &str = "671";
+const BY_CODE: &str = "871";
 
 /// Set from just before a refresh token (or a device code) is sent until
 /// what came for it is in the cache file.
@@ -80,28 +88,26 @@ pub fn take_first() -> Option<String> {
 }
 
 /// `loginBase()`: ONENOTE_LOGIN_BASE in the form ONENOTE_GRAPH_BASE has (only
-/// `http://127.0.0.1:<port>`), otherwise the service itself. Only the parity
-/// tests set it, and it counts only in the home directory of one: a variable
-/// can come from a `.env` file in a directory somebody else has filled (the
-/// JavaScript's runtime loads it), and the refresh token must not go where
-/// that says.
+/// `http://127.0.0.1:<port>`) in a parity run, otherwise the service itself.
 fn base() -> Result<String, HandBack> {
     match std::env::var("ONENOTE_LOGIN_BASE") {
-        Ok(value) if crate::graph::taken(&value) && test_home(&auth::home()?.to_string_lossy()) => Ok(value),
+        Ok(value) if crate::graph::taken(&value) && auth::in_test_home()? => Ok(value),
         Ok(_) | Err(std::env::VarError::NotPresent) => Ok(LOGIN.to_string()),
         Err(std::env::VarError::NotUnicode(_)) => Err(HandBack),
     }
 }
 
-/// `/(^|[\\/])rustify-parity-/.test(homedir())`: a parity run's directory.
-fn test_home(home: &str) -> bool {
-    home.split(['/', '\\']).any(|part| part.starts_with("rustify-parity-"))
-}
-
 /// `getAccessToken()`. `printable`: whether an error of the command would be
 /// printed here; without that no request is made.
 pub fn token(client: &str, printable: bool) -> Res<Token> {
-    let cache = Cache::read(client)?;
+    let mut cache = Cache::read(client);
+    // What a killed command has left may be all that still works, or belong to
+    // somebody who has signed out: taking the lock looks after it.
+    if persist::leftover(&auth::cache_path()?) && !cache.as_ref().is_ok_and(|cache| matches!(cache.access_token(), Ok(Found::Good(_)))) {
+        drop(Keeper::open(&auth::cache_path()?, persist::LOCK_TIMEOUT, console::errors().ok())?);
+        cache = Cache::read(client);
+    }
+    let cache = cache?;
     if let Found::Good(token) = cache.access_token()? {
         return Ok(token);
     }
@@ -144,13 +150,105 @@ pub fn token(client: &str, printable: bool) -> Res<Token> {
     service.device_code(&path, cache, &Refusal { id, error: refused }, errors)
 }
 
-/// Puts an answer with tokens into the cache file, and gives the access
-/// token. `before` is the file as it was before the request; `refreshed` the
-/// account whose refresh token was traded in, or `None` after a sign-in.
-#[allow(clippy::too_many_arguments)]
-fn keep(keeper: &mut Keeper, path: &std::path::Path, client: &str, before: Cache, answer: &Object, asked_at: u64, refreshed: Option<&str>, errors: Errors) -> Res<Token> {
-    // As MSAL does, the file is read again: the TypeScript may have written
-    // it in the meantime. It may also be writing it right now.
+/// `onenote auth login`: another account signs in, in the browser.
+pub fn sign_in(console: &mut Console) -> Res<()> {
+    let errors = console::errors()?;
+    let client = match auth::config()? {
+        auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
+        auth::Config::Client(client) => client,
+    };
+    if cfg!(not(feature = "net")) {
+        return Err(Fail::HandBack);
+    }
+    let path = auth::cache_path()?;
+    if persist::leftover(&path) {
+        drop(Keeper::open(&path, persist::LOCK_TIMEOUT, Some(errors))?);
+    }
+    let cache = Cache::read(&client)?;
+    let service = Service { base: base()?, client };
+    // Whether what comes can be saved. The lock is let go again: other
+    // commands go on while the user signs in.
+    if path.parent().is_some_and(|dir| dir.is_dir()) {
+        Keeper::open(&path, persist::LOCK_TIMEOUT, Some(errors))?.prepare()?;
+    }
+    let mut random = [0u8; 33];
+    getrandom::getrandom(&mut random).map_err(|_| HandBack)?;
+    let verifier = auth::to_base64url(&random);
+    let (state, id, request) = (guid()?, guid()?, guid()?);
+    let mut browser = Loopback::bind().map_err(|_| HandBack)?;
+
+    // From here on the user is asked to sign in.
+    crate::js_fallback::commit();
+    UNSAVED.store(true, Ordering::SeqCst);
+    console.live();
+    let accounts = cache.accounts();
+    if !accounts.is_empty() {
+        console.log(&format!("Already logged in ({} account{}):", accounts.len(), if accounts.len() > 1 { "s" } else { "" }));
+        for account in accounts {
+            console.log(&format!("  - {}", account.username));
+        }
+        console.log("Adding another account...\n");
+    }
+    say(errors, "Opening browser for sign-in...");
+    browser.serve(&state);
+    let redirect = format!("http://localhost:{}", browser.port);
+    let address = service.authorize_address(&redirect, &id, &verifier, &state);
+    loopback::open_browser(&address);
+    say(
+        errors,
+        &format!(
+            "\nIf your browser didn't open, visit:\n  {address}\n\nAfter signing in you'll be redirected to {redirect}/?code=...\nIf that page fails to load (e.g. the CLI runs on a remote server / VPS),\ncopy the full URL from the browser's address bar and paste it here, then press Enter:"
+        ),
+    );
+    browser.read_input(move || say(errors, "Couldn't find a code in that input \u{2014} paste the full redirect URL."));
+    let back = browser.wait();
+    // Every redirect of this sign-in carries its state, a refusal too.
+    if back.state.as_deref() != Some(state.as_str()) {
+        return Err(Fail::Error("Sign-in failed \u{2014} state mismatch (stale or foreign redirect URL)".into()));
+    }
+    if let Some(error) = back.error {
+        return Err(Fail::Error(format!("Sign-in failed \u{2014} {error}")));
+    }
+    let code = back.code.unwrap_or_default();
+
+    // The lock and the room first: the code can be traded in only once.
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let again = |fail: Fail| if fail == Fail::HandBack { Fail::Error(format!("The sign-in cannot be saved in {}. Run the command again.", path.display())) } else { fail };
+    let mut keeper = Keeper::open(&path, persist::LOCK_TIMEOUT, Some(errors)).map_err(|HandBack| again(Fail::HandBack))?;
+    keeper.prepare().map_err(again)?;
+    let shield = Shield::new();
+    let asked_at = auth::now();
+    let answer = service.trade(&code, &redirect, &request, &verifier, &shield).ok_or_else(|| Fail::Error("network_error: Network request failed".into()))?;
+    let tokens = match tokens(answer) {
+        Reply::Tokens(tokens) => tokens,
+        Reply::Refused { message, .. } => return Err(Fail::Error(message)),
+        Reply::Lost => return Err(Fail::Error("network_error: Network request failed".into())),
+    };
+    if auth::unreadable_id_token(&tokens) {
+        return Err(Fail::Error("token_parsing_error: Token cannot be parsed".into()));
+    }
+    // (No account is known in there, so none is missing.)
+    let mut fresh = Cache::empty(&service.client);
+    let _ = fresh.store(&tokens, asked_at, None);
+    keeper
+        .settle(|| match held(&service.client) {
+            Held::Cache(cache) => Ok(Some(cache.with(&fresh))),
+            Held::Gone | Held::Damaged => Ok(Some(Cache::empty(&service.client).with(&fresh))),
+            Held::Closed(why) => Err(why),
+        })
+        .map_err(|why| Fail::Error(format!("You have signed in, but that could not be saved in {}: {why}", path.display())))?;
+    persist::keep_file(&path);
+    drop(keeper);
+    drop(shield);
+    console.log(&format!("\nLogged in as {}", fresh.username().unwrap_or("(unknown)".into())));
+    Ok(())
+}
+
+/// The cache file now. The TypeScript may be writing it: what is damaged is
+/// looked at for a second.
+fn held(client: &str) -> Held {
     let mut held = Cache::held(client);
     for _ in 0..40 {
         if matches!(held, Held::Cache(_) | Held::Gone) {
@@ -159,32 +257,44 @@ fn keep(keeper: &mut Keeper, path: &std::path::Path, client: &str, before: Cache
         std::thread::sleep(Duration::from_millis(25));
         held = Cache::held(client);
     }
-    let latest = match held {
-        Held::Cache(cache) => Ok(Some(cache)),
-        // Every account was signed out. That holds for the one that asked,
-        // but not for somebody who has signed in since.
-        Held::Gone if refreshed.is_some() => Ok(None),
-        Held::Gone => Ok(Some(Cache::empty(client))),
-        // What is damaged is replaced by what was there before; anything
-        // else is somebody's, and stays.
-        Held::Damaged => Ok(Some(before)),
-        Held::Closed(why) => Err(why),
-    };
+    held
+}
+
+/// Puts an answer with tokens into the cache file, and gives the access
+/// token. `before` is the file as it was before the request; `refreshed` the
+/// account whose refresh token was traded in, or `None` after a sign-in.
+#[allow(clippy::too_many_arguments)]
+fn keep(keeper: &mut Keeper, path: &std::path::Path, client: &str, before: Cache, answer: &Object, asked_at: u64, refreshed: Option<&str>, errors: Errors) -> Res<Token> {
     let mut once = false;
-    let saved = latest.and_then(|latest| {
-        let Some(mut cache) = latest else { return Ok(()) };
+    let mut stored = false;
+    let saved = keeper.settle(|| {
+        // As MSAL does, the file is read again: the TypeScript may have
+        // written it in the meantime.
+        let latest = match held(client) {
+            Held::Cache(cache) => Some(cache),
+            // Every account was signed out. That holds for the one that asked,
+            // but not for somebody who has signed in since.
+            Held::Gone if refreshed.is_some() => None,
+            Held::Gone => Some(Cache::empty(client)),
+            // What is damaged is replaced by what was there before; anything
+            // else is somebody's, and stays.
+            Held::Damaged => Some(before.clone()),
+            Held::Closed(why) => return Err(why),
+        };
+        let Some(mut cache) = latest else { return Ok(None) };
         // (An account that was signed out in the meantime stays so. MSAL
         // writes the file all the same.)
-        let stored = cache.store(answer, asked_at, refreshed).is_ok();
-        keeper.replace(&cache.to_text()).map_err(|error| error.to_string())?;
-        persist::keep_file(path);
+        stored = cache.store(answer, asked_at, refreshed).is_ok();
         // (A file `read` does not take says nothing about that.)
         once = cache.again().is_ok_and(|cache| !matches!(cache.access_token(), Ok(Found::Good(token)) if Some(token.secret.as_str()) == answer.get("access_token").and_then(Json::as_str)));
+        Ok(Some(cache.to_text()))
+    });
+    if saved == Ok(true) {
+        persist::keep_file(path);
         if stored {
             UNSAVED.store(false, Ordering::SeqCst);
         }
-        Ok(())
-    });
+    }
     if let Err(why) = saved {
         not_saved(path, &why, errors);
     }
@@ -312,6 +422,34 @@ impl Service {
             None => Reply::Lost,
             Some(answer) => tokens(answer),
         }
+    }
+
+    /// `getAuthCodeUrl`: where the browser signs in. It is Microsoft's own
+    /// address also in a test, where no browser goes there.
+    fn authorize_address(&self, redirect: &str, id: &str, verifier: &str, state: &str) -> String {
+        use sha2::Digest;
+        let (os, cpu) = machine();
+        format!(
+            "{LOGIN}{AUTHORIZE}?client_id={}&scope={}&redirect_uri={}&client-request-id={id}&response_mode=query&response_type=code&x-client-SKU=msal.js.node&x-client-VER={MSAL_NODE}&x-client-OS={os}&x-client-CPU={cpu}&client_info=1&code_challenge={}&code_challenge_method=S256&state={state}",
+            encode_uri_component(&self.client),
+            self.scope(),
+            encode_uri_component(redirect),
+            auth::to_base64url(&sha2::Sha256::digest(verifier)),
+        )
+    }
+
+    /// `acquireTokenByCode`
+    fn trade(&self, code: &str, redirect: &str, id: &str, verifier: &str, shield: &Shield) -> Option<Answer> {
+        let (os, cpu) = machine();
+        let body = format!(
+            "client_id={}&redirect_uri={}&scope={}&code={}&x-client-SKU=msal.js.node&x-client-VER={MSAL_NODE}&x-client-OS={os}&x-client-CPU={cpu}&x-ms-lib-capability=retry-after, h429&x-client-current-telemetry=5|{BY_CODE},0,,,|,&x-client-last-telemetry={}&code_verifier={verifier}&grant_type=authorization_code&client_info=1",
+            encode_uri_component(&self.client),
+            encode_uri_component(redirect),
+            self.scope(),
+            encode_uri_component(code),
+            last_telemetry(None),
+        );
+        self.post(&format!("{TOKEN}?client-request-id={id}"), &body, None, Some(shield))
     }
 
     /// `deviceCodeFlow(pca)`, after a refresh that was refused.
@@ -545,16 +683,6 @@ mod tests {
             assert_eq!(parts, [8, 4, 4, 4, 12]);
             assert_eq!(&id[14..15], "4");
             assert!(matches!(&id[19..20], "8" | "9" | "a" | "b"));
-        }
-    }
-
-    #[test]
-    fn the_stand_in_counts_only_in_a_test() {
-        for home in ["/tmp/rustify-parity-x1/home", "C:\\Temp\\rustify-parity-x1\\home", "rustify-parity-"] {
-            assert!(test_home(home), "{home}");
-        }
-        for home in ["", "/", "/home/alice", "/home/not-rustify-parity-x", "C:\\Users\\alice"] {
-            assert!(!test_home(home), "{home}");
         }
     }
 

@@ -1,5 +1,5 @@
 import type { PublicClientApplication } from "@azure/msal-node";
-import { homedir } from "node:os";
+import { inTestHome } from "./test-home";
 
 const LOGIN = "https://login.microsoftonline.com";
 
@@ -11,14 +11,12 @@ const LOGIN = "https://login.microsoftonline.com";
  * it is taken only in the form http://127.0.0.1:<port>, optionally followed
  * by a path (http://127.0.0.1:8080/login). Any other value is ignored and the
  * requests go to Microsoft as always. It also counts only when the home
- * directory is a parity run's: the runtime loads a `.env` file from the
- * working directory, which somebody else may have written, and the refresh
- * token must not go where that says. (A `.env` file cannot change a HOME that
- * is set.) The native binary reads it the same way (rs/src/login.rs).
+ * directory is a parity run's (`inTestHome`). The native binary reads it the
+ * same way (rs/src/login.rs).
  */
 export function loginBase(): string {
   const base = process.env.ONENOTE_LOGIN_BASE;
-  return base && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}(\/[A-Za-z0-9._~-]+)*$/.test(base) && /(^|[\\/])rustify-parity-/.test(homedir())
+  return base && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}(\/[A-Za-z0-9._~-]+)*$/.test(base) && inTestHome()
     ? base
     : LOGIN;
 }

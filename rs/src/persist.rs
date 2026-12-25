@@ -14,18 +14,22 @@
 //!   it could not either (a full disk, a file that is read-only) it is an
 //!   error: the TypeScript would trade the refresh token in all the same, and
 //!   then lose the new one, or cut the file off.
-//! - `Keeper::replace` fills the new file, waits until it is on the disk, and
-//!   puts it in the place of the old one in one step (`rename`), so that a
-//!   reader sees the one or the other, whole, and so does a machine that lost
-//!   its power. The file keeps its mode and owner, and a link stays a link.
-//!   A command that is killed between the two steps leaves the new file, and
+//! - `Keeper::settle` fills the new file, waits until it is on the disk, looks
+//!   whether the old one is still the one the new was made from (if not, it is
+//!   made again), and puts it in the place of the old one in one step
+//!   (`rename`), so that a reader sees the one or the other, whole, and so
+//!   does a machine that lost its power. The file keeps its owner, only the
+//!   owner may read it, and a link stays a link. Where a file cannot be put in
+//!   its place although it can be written (it is a mount of its own, as in a
+//!   container), its text is written into it, as the TypeScript does.
+//!   A command that is killed between these steps leaves the new file, and
 //!   in it perhaps the only refresh token that still works: the next one to
-//!   take the lock puts it in its place (`recover`), and `auth logout --all`
-//!   removes it (`discard`).
+//!   take the lock takes from it what the cache has only in an older form
+//!   (`recover`), and signing out removes it (`discard`).
 //! - The lock keeps two of these binaries apart: the second waits, then reads
 //!   what the first has written, and usually has nothing left to ask. The
 //!   TypeScript takes no lock; for it, as in MSAL, the file is read again just
-//!   before it is written. The lock is on the directory (a file that is gone
+//!   before it is written, and once more before it is put in place. The lock is on the directory (a file that is gone
 //!   when it is closed, on Windows), so it leaves nothing behind and ends with
 //!   the process, however that ends.
 //! - `Shield`: Ctrl-C, a closed terminal and a polite `kill` wait for the
@@ -120,12 +124,26 @@ fn places(named: &Path) -> io::Result<(PathBuf, PathBuf)> {
 /// `auth logout --all`: removes the cache, and gives whether there was one.
 /// It does not wait for the lock. The new file goes first: a command that is
 /// refreshing the sign-in right now then cannot put it in place any more,
-/// and one that has not got its answer yet finds the cache gone.
+/// and one that has not got its answer yet finds the cache gone. And it goes
+/// once more after the cache, for a command that has made it in between.
 pub fn discard(named: &Path) -> bool {
-    if let Ok((next, _)) = places(named) {
-        let _ = fs::remove_file(next);
-    }
-    fs::remove_file(named).is_ok()
+    let next = places(named).map(|(next, _)| next);
+    let remove_new = || {
+        if let Ok(next) = &next {
+            let _ = fs::remove_file(next);
+        }
+    };
+    remove_new();
+    let removed = fs::remove_file(named).is_ok();
+    remove_new();
+    removed
+}
+
+/// Whether there is a new file beside the cache: one that a killed command
+/// left, or that another command is about to use. `Keeper::open` looks after
+/// it.
+pub fn leftover(named: &Path) -> bool {
+    places(named).is_ok_and(|(next, _)| fs::symlink_metadata(next).is_ok())
 }
 
 /// Why the file cannot be replaced.
@@ -139,7 +157,7 @@ enum Trouble {
 impl Keeper {
     /// Takes the lock on the cache file, waiting for it as long as
     /// `patience` says, and says so if there are `errors` to say it with.
-    /// `replace` needs `prepare` first.
+    /// `settle` needs `prepare` first.
     pub fn open(named: &Path, patience: Duration, errors: Option<Errors>) -> Result<Keeper, HandBack> {
         let (next, path) = places(named).map_err(|_| HandBack)?;
         let lock = lock(path.parent().ok_or(HandBack)?, patience, errors)?;
@@ -149,18 +167,18 @@ impl Keeper {
     }
 
     /// Looks after a new file that a killed command left. Whoever holds the
-    /// lock is the only one to use it. If it was filled, and the cache has
-    /// not been written since (nor removed: signed out), it takes the
-    /// cache's place; otherwise it is removed.
+    /// lock is the only one to use it. If it was filled, the cache gets from
+    /// it the tokens it has only in an older form (`auth::recovered`);
+    /// otherwise, or without a cache (signed out), it is removed.
     fn recover(&self) {
         let Ok(new) = fs::symlink_metadata(&self.next) else { return };
-        let newer = || Ok::<_, io::Error>(new.modified()? >= fs::metadata(&self.path)?.modified()?);
-        let filled = || fs::read_to_string(&self.next).is_ok_and(|text| auth::holds_sign_in(&text));
-        let placed = new.is_file()
-            && newer().unwrap_or(false)
-            && filled()
-            && OpenOptions::new().write(true).open(&self.next).and_then(|file| file.sync_all()).and_then(|()| rename(&self.next, &self.path)).is_ok();
-        if !placed {
+        let text = || {
+            let left = fs::read_to_string(&self.next).ok().filter(|_| new.is_file())?;
+            let cache = fs::read(&self.path).ok()?;
+            auth::recovered(&String::from_utf8_lossy(&cache), &left)
+        };
+        let filled = text().is_some_and(|text| OpenOptions::new().write(true).open(&self.next).and_then(|file| fill(file, &text)).and_then(|()| self.place(&text)).is_ok());
+        if !filled {
             let _ = fs::remove_file(&self.next);
         }
     }
@@ -196,7 +214,7 @@ impl Keeper {
         let mut new = options.open(&self.next).map_err(|error| {
             // The directory is read-only, the file is not. The TypeScript
             // writes `.keep` first, and the file only if that worked.
-            let kept = || cfg!(windows) || OpenOptions::new().write(true).open(self.named.with_file_name(".keep")).is_ok();
+            let kept = || OpenOptions::new().write(true).open(self.named.with_file_name(".keep")).is_ok();
             if error.kind() == PermissionDenied && old.is_some() && kept() {
                 Trouble::HandBack
             } else {
@@ -207,7 +225,7 @@ impl Keeper {
         new.write_all(&room).map_err(Trouble::Error)?;
         #[cfg(unix)]
         if let Some(is) = &old {
-            use std::os::unix::fs::{fchown, MetadataExt, PermissionsExt};
+            use std::os::unix::fs::{fchown, MetadataExt};
             // A second name of the file would keep the old tokens.
             if is.nlink() != 1 {
                 return Err(Trouble::HandBack);
@@ -216,19 +234,68 @@ impl Keeper {
             if (ours.uid(), ours.gid()) != (is.uid(), is.gid()) {
                 fchown(&new, Some(is.uid()), Some(is.gid())).map_err(|_| Trouble::HandBack)?;
             }
-            new.set_permissions(fs::Permissions::from_mode(is.mode() & 0o7777)).map_err(|_| Trouble::HandBack)?;
         }
         new.sync_all().map_err(Trouble::Error)?;
         self.file = Some(new);
         Ok(())
     }
 
-    /// Puts `text` in the place of the file. On failure the file is as it was.
-    pub fn replace(&mut self, text: &str) -> io::Result<()> {
-        let file = self.file.take().ok_or(io::ErrorKind::NotFound)?;
-        fill(file, text).and_then(|()| rename(&self.next, &self.path)).inspect_err(|_| {
-            let _ = fs::remove_file(&self.next);
-        })?;
+    /// Puts what `make` gives in the place of the file: `make` reads the file
+    /// and works out what it has to be. A program that takes no lock may
+    /// change the file while the new one goes to the disk, which takes a
+    /// moment; then `make` is asked again. `Ok(false)` when `make` finds
+    /// nothing to write. On failure the file is as it was.
+    pub fn settle(&mut self, mut make: impl FnMut() -> Result<Option<String>, String>) -> Result<bool, String> {
+        let mut file = self.file.take();
+        let mut turn = 0;
+        let settled = loop {
+            let before = fs::read(&self.path).ok();
+            let text = match make() {
+                Ok(Some(text)) => text,
+                Ok(None) => break Ok(false),
+                Err(why) => break Err(why),
+            };
+            let Some(open) = file.take().map_or_else(|| OpenOptions::new().write(true).open(&self.next), Ok).map_err(|error| error.to_string()).ok() else {
+                break Err("its new file is gone".to_string());
+            };
+            if let Err(error) = fill(open, &text) {
+                break Err(error.to_string());
+            }
+            turn += 1;
+            if turn < MOST_TURNS && fs::read(&self.path).ok() != before {
+                continue;
+            }
+            return self.place(&text).map(|()| true).map_err(|error| error.to_string());
+        };
+        let _ = fs::remove_file(&self.next);
+        settled
+    }
+
+    /// The new file, which has `text` in it and is on the disk, takes the
+    /// place of the cache. Where it cannot, the text is written into the
+    /// cache. If that does not work either, the new file is left: the next
+    /// command tries again (`recover`).
+    fn place(&self, text: &str) -> io::Result<()> {
+        if let Err(error) = rename(&self.next, &self.path) {
+            // Taken away: every account was signed out. That holds.
+            if fs::symlink_metadata(&self.next).is_err() {
+                return Err(error);
+            }
+            return match write_into(&self.path, text) {
+                Ok(()) => {
+                    // Where it cannot be removed, it is at least empty.
+                    let _ = OpenOptions::new().write(true).truncate(true).open(&self.next);
+                    let _ = fs::remove_file(&self.next);
+                    Ok(())
+                }
+                Err(_) => {
+                    if fs::symlink_metadata(&self.path).is_err() {
+                        let _ = fs::remove_file(&self.next);
+                    }
+                    Err(error)
+                }
+            };
+        }
         // The new name is on the disk too. Where that cannot be asked for,
         // the file is in place all the same.
         #[cfg(unix)]
@@ -237,6 +304,17 @@ impl Keeper {
         }
         Ok(())
     }
+}
+
+/// How often `settle` makes the file anew before it takes what it has.
+const MOST_TURNS: usize = 50;
+
+/// Writes the text into the file there is; none is made.
+fn write_into(path: &Path, text: &str) -> io::Result<()> {
+    let file = OpenOptions::new().write(true).open(path)?;
+    #[cfg(unix)]
+    let _ = file.set_permissions(<fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
+    fill(file, text)
 }
 
 fn fill(mut file: File, text: &str) -> io::Result<()> {
@@ -249,6 +327,10 @@ fn fill(mut file: File, text: &str) -> io::Result<()> {
 /// On Windows a file cannot be replaced while another program has it open (a
 /// virus scanner, a command that reads it): that is over in a moment.
 fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if tests::MOUNTED.get() {
+        return Err(io::ErrorKind::ResourceBusy.into());
+    }
     let mut tries = 0;
     loop {
         match fs::rename(from, to) {
@@ -271,12 +353,9 @@ impl Drop for Keeper {
 }
 
 /// The empty file that says the directory is kept (`ensureDir` in
-/// src/auth.ts, which runs before every write of the cache). On Windows the
-/// TypeScript looks for the directory before the last `/`, finds none in a
-/// path written with `\`, and makes the file in the working directory.
+/// src/auth.ts, which runs before every write of the cache).
 pub fn keep_file(path: &Path) {
-    let keep = if cfg!(windows) { PathBuf::from(".keep") } else { path.with_file_name(".keep") };
-    let _ = fs::write(keep, "");
+    let _ = fs::write(path.with_file_name(".keep"), "");
 }
 
 /// While it lives, SIGINT, SIGTERM and SIGHUP are looked after: until
@@ -363,4 +442,107 @@ impl Shield {
         Shield
     }
     pub fn hold(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    thread_local! {
+        /// Whether a file cannot be put in the cache's place, as when the
+        /// cache is a mount of its own.
+        pub static MOUNTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// A cache with `text` in it, in a directory that goes with it.
+    struct Home(PathBuf);
+
+    impl Home {
+        fn new(name: &str, text: &str) -> Home {
+            let dir = std::env::temp_dir().join(format!("onenote-persist-{}-{name}", std::process::id()));
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("msal-cache.json"), text).unwrap();
+            Home(dir)
+        }
+        fn cache(&self) -> PathBuf {
+            self.0.join("msal-cache.json")
+        }
+        fn read(&self) -> String {
+            fs::read_to_string(self.cache()).unwrap()
+        }
+        fn keeper(&self) -> Keeper {
+            let mut keeper = Keeper::open(&self.cache(), Duration::from_secs(5), None).unwrap();
+            keeper.prepare().unwrap();
+            keeper
+        }
+    }
+
+    impl Drop for Home {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn what_another_program_writes_until_the_last_moment_stays() {
+        let home = Home::new("late", "one");
+        let mut turns = 0;
+        // It writes when the new text is made, but not in place yet; twice.
+        let done = home.keeper().settle(|| {
+            let text = format!("{} and mine", home.read());
+            turns += 1;
+            if turns < 3 {
+                fs::write(home.cache(), format!("theirs {turns}")).unwrap();
+            }
+            Ok(Some(text))
+        });
+        assert_eq!((done, turns, home.read().as_str()), (Ok(true), 3, "theirs 2 and mine"));
+        assert!(!leftover(&home.cache()));
+    }
+
+    #[test]
+    fn a_cache_that_is_removed_until_the_last_moment_stays_away() {
+        let home = Home::new("gone", "one");
+        let done = home.keeper().settle(|| match fs::read_to_string(home.cache()) {
+            Ok(text) => {
+                assert!(discard(&home.cache()));
+                Ok(Some(text))
+            }
+            Err(_) => Ok(None),
+        });
+        assert_eq!(done, Ok(false));
+        assert!(!home.cache().exists() && !leftover(&home.cache()));
+    }
+
+    #[test]
+    fn a_cache_that_cannot_be_replaced_is_written_into() {
+        let home = Home::new("mounted", "a longer text than the new one");
+        MOUNTED.set(true);
+        let done = home.keeper().settle(|| Ok(Some("new".into())));
+        assert_eq!((done, home.read().as_str()), (Ok(true), "new"));
+        assert!(!leftover(&home.cache()));
+
+        // Not one that was removed, together with the new file.
+        let done = home.keeper().settle(|| {
+            discard(&home.cache());
+            Ok(Some("new".into()))
+        });
+        MOUNTED.set(false);
+        assert!(done.is_err());
+        assert!(!home.cache().exists() && !leftover(&home.cache()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_its_owner_may_read_the_cache() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = Home::new("mode", "one");
+        for mounted in [false, true] {
+            fs::set_permissions(home.cache(), fs::Permissions::from_mode(0o644)).unwrap();
+            MOUNTED.set(mounted);
+            home.keeper().settle(|| Ok(Some("new".into()))).unwrap();
+            MOUNTED.set(false);
+            assert_eq!(fs::metadata(home.cache()).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+    }
 }

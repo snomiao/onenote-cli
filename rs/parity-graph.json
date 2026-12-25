@@ -3436,6 +3436,30 @@
       ]
     },
     {
+      "name": "usage: --version of a global install",
+      "args": [
+        "--version"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log",
+        "ONENOTE_CLI_PACKAGE_ROOT": "<HOME>/global/node_modules/onenote-cli"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "sh \"<REPO>/rs/parity/global.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "skip": {
+        "win32": "Git Bash's ln -s copies the directories"
+      }
+    },
+    {
       "name": "usage: -v after a command",
       "args": [
         "pages",
@@ -10983,6 +11007,117 @@
         "node \"<REPO>/rs/parity/login-cache.mjs\" <HOME>"
       ],
       "handback": "an error would not be printed here, and after the refresh there is no way back"
+    },
+    {
+      "name": "auth login: the placeholder client id",
+      "args": [
+        "auth",
+        "login"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config-placeholder"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": {
+        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
+      }
+    },
+    {
+      "name": "auth login: no config.json",
+      "args": [
+        "auth",
+        "login"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "the TypeScript writes one first"
+    },
+    {
+      "name": "auth login --help",
+      "args": [
+        "auth",
+        "login",
+        "--help"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\""
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
+    },
+    {
+      "name": "auth login: --no-all",
+      "args": [
+        "auth",
+        "login",
+        "--no-all"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config-placeholder"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ],
+      "handback": "a command line Rust does not read; yargs does"
+    },
+    {
+      "name": "auth login: an unknown option",
+      "args": [
+        "auth",
+        "login",
+        "--all"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/contoso.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config-placeholder"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
+      ]
     },
     {
       "name": "auth logout: the only account",

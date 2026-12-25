@@ -1,7 +1,7 @@
 //! The commands of src/index.ts that ask Microsoft Graph: `ls`, the
 //! `notebooks`, `sections`, `section-groups` and `pages` commands, `read`,
-//! `export`, `rm`, `cp` and `rename`; with them `auth whoami`, `auth
-//! list` and `auth logout`, and yargs's own answers (`--help`, `--version`, a command line that
+//! `export`, `rm`, `cp` and `rename`; with them `auth whoami`, `auth list`,
+//! `auth login` and `auth logout`, and yargs's own answers (`--help`, `--version`, a command line that
 //! is wrong).
 //!
 //! args.rs reads the command line, help.rs has what yargs prints. When a
@@ -81,29 +81,11 @@ pub fn refuse(id: &str, wrong: &Wrong, machine: &Machine) -> Result<(Console, i3
     Ok((console, 1))
 }
 
-/// `--version`: yargs takes it from the package.json it finds above the
-/// `node_modules` it is installed in. In a checkout that is the program's
-/// own; where the package was installed it is the file of whoever installed
-/// it, which usually has no version (`unknown`).
+/// `--version`: that of the package, from its package.json.
 pub fn show_version(machine: &Machine) -> Result<(Console, i32), HandBack> {
-    // bun starts looking beside the real src/index.ts.
-    let source = std::fs::canonicalize(machine.package_root.join("src")).map_err(|_| HandBack)?;
-    let yargs = source.ancestors().filter(|dir| !dir.ends_with("node_modules")).map(|dir| dir.join("node_modules").join("yargs")).find(|dir| dir.join("package.json").is_file()).ok_or(HandBack)?;
-    let yargs = std::fs::canonicalize(yargs).map_err(|_| HandBack)?;
-    let above = yargs.ancestors().find(|dir| dir.ends_with("node_modules")).and_then(|dir| dir.parent()).ok_or(HandBack)?;
-    // Taken for a file, it would look one directory further up.
-    if above.extension().is_some() || above.parent().is_none() {
-        return Err(HandBack);
-    }
-    let file = above.ancestors().map(|dir| dir.join("package.json")).find(|file| std::fs::symlink_metadata(file).is_ok()).ok_or(HandBack)?;
-    let text = std::fs::read_to_string(file).map_err(|_| HandBack)?;
+    let text = std::fs::read_to_string(machine.package_root.join("package.json")).map_err(|_| HandBack)?;
     let version = match json::parse(&text).map_err(|_| HandBack)? {
-        Json::Obj(package) => match package.get("version") {
-            None | Some(Json::Null) => "unknown".to_string(),
-            Some(Json::Str(version)) if version.is_empty() => "unknown".to_string(),
-            Some(Json::Str(version)) => version.clone(),
-            Some(_) => return Err(HandBack),
-        },
+        Json::Obj(package) => package.get("version").and_then(Json::as_str).filter(|version| !version.is_empty()).ok_or(HandBack)?.to_string(),
         _ => return Err(HandBack),
     };
     let mut console = Console::new(machine.terminal, None);
@@ -381,6 +363,7 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
                 }
             }
         }
+        "auth login" => login::sign_in(console)?,
         "auth logout" => logout(values.text("email"), values.flag("all"), console)?,
         // `open`, `sync` and the others.
         _ => return Err(Fail::HandBack),
@@ -404,6 +387,12 @@ fn logout(email: Option<&str>, all: bool, console: &mut Console) -> Result<(), F
         auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
         auth::Config::Client(client) => client,
     };
+    // A new file that a killed command left may have an account's tokens in
+    // it: the one who takes the lock puts them where they belong, or removes
+    // them.
+    if persist::leftover(&path) {
+        drop(persist::Keeper::open(&path, LOGOUT_PATIENCE, None)?);
+    }
     let mut cache = auth::Cache::read(&client)?;
     let email = match (email.filter(|email| !email.is_empty()), cache.accounts()) {
         (Some(email), _) => email.to_string(),
@@ -432,13 +421,19 @@ fn logout(email: Option<&str>, all: bool, console: &mut Console) -> Result<(), F
         Ok(None)
     };
     if find(&cache)?.is_some() {
-        let mut keeper = persist::Keeper::open(&path, std::time::Duration::from_secs(5), None)?;
-        cache = auth::Cache::read(&client)?;
-        if let Some(at) = find(&cache)? {
-            let username = cache.accounts()[at].username.clone();
-            keeper.prepare()?;
-            cache.remove(at);
-            keeper.replace(&cache.to_text()).map_err(|_| HandBack)?;
+        let mut keeper = persist::Keeper::open(&path, LOGOUT_PATIENCE, None)?;
+        keeper.prepare()?;
+        let mut username = String::new();
+        let removed = keeper.settle(|| {
+            let elsewhere = |_| "for the JavaScript".to_string();
+            cache = auth::Cache::read(&client).map_err(elsewhere)?;
+            let Some(at) = find(&cache).map_err(elsewhere)? else { return Ok(None) };
+            username = cache.accounts()[at].username.clone();
+            let mut without = cache.clone();
+            without.remove(at);
+            Ok(Some(without.to_text()))
+        });
+        if removed.map_err(|_| HandBack)? {
             persist::keep_file(&path);
             console.log(&format!("Logged out {username}."));
             return Ok(());
@@ -450,6 +445,9 @@ fn logout(email: Option<&str>, all: bool, console: &mut Console) -> Result<(), F
     }
     Ok(())
 }
+
+/// How long `auth logout` waits for a command that refreshes the sign-in.
+const LOGOUT_PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How long the TypeScript waits for a copy, and between two questions.
 const COPY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
