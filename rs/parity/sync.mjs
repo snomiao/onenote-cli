@@ -418,7 +418,13 @@ await situation("reindex: files that are none", {
     fs.writeFileSync(path.join(cacheOf(at), "loose.json"), "{}");
   }, ["reindex"], ["search", "plan"]],
 });
-await situation("reindex: the index is none", { world: small, steps: [SYNC, flat, removeIndex, (at) => fs.writeFileSync(path.join(at.root, ".onenote", "search.db"), "not a database\n".repeat(500)), ["search", "plan"], ["reindex"]] });
+// (With the -wal file a sync leaves: on macOS an index without it is handed
+// back, whatever is in it.)
+const noDatabase = (at) => {
+  fs.writeFileSync(path.join(at.root, ".onenote", "search.db"), "not a database\n".repeat(500));
+  fs.writeFileSync(path.join(at.root, ".onenote", "search.db-wal"), "");
+};
+await situation("reindex: the index is none", { world: small, steps: [SYNC, flat, removeIndex, noDatabase, ["search", "plan"], ["reindex"]] });
 
 const QUERIES = ["plan", "会議", "the", "PLAN", "budget Q3", "план", "Weekly sync", "😀", "nothing like it", "#todo", "x"];
 await situation("search: the section files, without an index", { world: world(seed + 4, { files: 10 }), steps: [SYNC, flat, removeIndex, ...QUERIES.map((query) => ["search", query]), ["search", "plan", "-g"], ["search", "plan", "-c", "-l", "3"]] });
