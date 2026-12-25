@@ -388,6 +388,29 @@ await situation("search: synced first", { world: small, steps: [["search", "plan
 await situation("search: synced first, two accounts", { world: small, sign: "config,alice,bob", steps: [["search", "#todo", "-g"]] });
 await situation("search: synced first, but Graph refuses", { world: small, faults: [{ at: "/onenote/notebooks", reply: { status: 403, json: { error: { code: "10008", message: "The list has more than 5,000 OneNote items" } } } }], steps: [["search", "plan"], ["search", "plan"]] });
 
+// One notebook's address, however odd, does not end the sync of the others.
+const ADDRESSES = [
+  ["C^2", `${DOCS}/Note books/C^2`],
+  ["Fragment", `${DOCS}/Note%20books/Fragment#top`],
+  ["Backslash", `${DOCS.replaceAll("/", "\\")}\\Note books\\Backslash?web=1`],
+  ["Space", ` ${DOCS}/Note%20books/Space `],
+  ["Line break", `${DOCS}/Note%20books/Line%20\nbreak`],
+  ["Dots", `${DOCS}/x/../Note%20books/./Dots`],
+  ["Host é", `https://contosé.example/Documents/Note%20books/Host%20%C3%A9`],
+  ["Host _", `https://contoso_my.example/Documents/Note%20books/Host%20_`],
+  ["Credentials", `https://a:b@contoso.example/Documents/Note%20books/Credentials`],
+  ["Scheme", `onenote:${DOCS}/Note%20books/Scheme`],
+  ["No folder", "onenote:somewhere"],
+  ["Ordinary", `${DOCS}/Note%20books/Ordinary?web=1`],
+];
+const odd = world(seed + 8, { names: ADDRESSES.map(([name]) => name), files: 1 });
+odd.notebooks.forEach((notebook, n) => (notebook.links.oneNoteWebUrl.href = ADDRESSES[n][1]));
+await situation("sync: odd notebook addresses", { world: odd, steps: [SYNC, SYNC, ["search", "plan"]] });
+await situation("search: synced first, odd notebook addresses", { world: odd, steps: [["search", "plan"]] });
+const none = structuredClone(small);
+none.notebooks[0].links.oneNoteWebUrl.href = "https://no host/Documents/x";
+await situation("sync: a notebook address that is none", { world: none, steps: [SYNC] });
+
 const fault = (name, faults, steps = [SYNC, SYNC], more) => situation(`sync: ${name}`, { world: small, faults, steps, ...more });
 await fault("a file is not to be had", [{ at: ":/content", times: 1, reply: missing }]);
 // bun asks again for as long as it has a connection left that was used before,

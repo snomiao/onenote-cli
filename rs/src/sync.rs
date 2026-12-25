@@ -165,8 +165,8 @@ pub fn drive_path(notebook: &Json) -> Done<Option<String>> {
     if address.is_empty() {
         return Ok(None);
     }
-    let jsurl::Parsed::Url(url) = jsurl::parse(&address) else { return Err(format!("{address:?} cannot be parsed as a URL.")) };
-    let path = jsurl::decode_uri_component(&url.path).ok_or("URI error")?;
+    let path = jsurl::pathname(&address).ok_or_else(|| format!("{address:?} cannot be parsed as a URL."))?;
+    let path = jsurl::decode_uri_component(&path).ok_or("URI error")?;
     Ok(re!(r"Documents\/(.+)", "").find(&path).map(|found| found.group(1).to_string()))
 }
 
