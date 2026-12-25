@@ -274,6 +274,7 @@ impl Graph {
             // After a change there is no way back, and this one is good for
             // some minutes yet.
             (Err(Fail::HandBack), Some(token)) if changed() => Ok(token.secret.clone()),
+            (Err(Fail::Error(_)), Some(token)) if changed() && !login::unsaved() => Ok(token.secret.clone()),
             (Err(fail), _) => Err(fail),
         }
     }

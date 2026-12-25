@@ -8,13 +8,20 @@
 //! - `Keeper::open` finds out, before anything is asked of the sign-in
 //!   service, that the file can be replaced: it takes the lock, and makes the
 //!   new file beside the old one with room for what is to come, on the disk.
-//!   Whatever is in the way (a full disk, a directory that is not writable, a
-//!   file of another owner) is then `HandBack`, with nothing asked and
-//!   nothing changed.
+//!   What is in the way is found out then, with nothing asked and nothing
+//!   changed. Where the TypeScript could still write into the file itself (a
+//!   file of another owner, one with a second name) it is `HandBack`. Where
+//!   it could not either (a full disk, a file that is read-only) it is an
+//!   error: the TypeScript would trade the refresh token in all the same, and
+//!   then lose the new one, or cut the file off.
 //! - `Keeper::replace` fills the new file, waits until it is on the disk, and
 //!   puts it in the place of the old one in one step (`rename`), so that a
 //!   reader sees the one or the other, whole, and so does a machine that lost
 //!   its power. The file keeps its mode and owner, and a link stays a link.
+//!   A command that is killed between the two steps leaves the new file, and
+//!   in it perhaps the only refresh token that still works: the next one to
+//!   take the lock puts it in its place (`recover`), and `auth logout --all`
+//!   removes it (`discard`).
 //! - The lock keeps two of these binaries apart: the second waits, then reads
 //!   what the first has written, and usually has nothing left to ask. The
 //!   TypeScript takes no lock; for it, as in MSAL, the file is read again just
@@ -29,17 +36,25 @@ use std::io::{self, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crate::auth;
+use crate::console::{self, Errors};
+use crate::graph::Fail;
 use crate::HandBack;
 
 /// Longer than a request to the sign-in service may take (login.rs), so that
 /// a lock is given up on only when something is wrong.
-const LOCK_TIMEOUT: Duration = Duration::from_secs(150);
+pub const LOCK_TIMEOUT: Duration = Duration::from_secs(150);
+
+/// After this long a command that waits for the lock says so.
+const QUIET: Duration = Duration::from_secs(3);
 
 /// Room for new entries, beside twice the size of the file. The tokens of one
 /// account are about 6 KB.
 const ROOM: usize = 64 * 1024;
 
 pub struct Keeper {
+    /// The file as it was named.
+    named: PathBuf,
     /// The file itself, behind any link.
     path: PathBuf,
     /// The new one beside it.
@@ -73,70 +88,137 @@ fn try_lock(dir: &Path) -> io::Result<Option<File>> {
     }
 }
 
-fn lock(dir: &Path) -> Result<File, HandBack> {
+fn lock(dir: &Path, patience: Duration, mut errors: Option<Errors>) -> Result<File, HandBack> {
     let started = Instant::now();
     loop {
         match try_lock(dir) {
             Ok(Some(file)) => return Ok(file),
-            Ok(None) if started.elapsed() < LOCK_TIMEOUT => std::thread::sleep(Duration::from_millis(25)),
+            Ok(None) if started.elapsed() < patience => std::thread::sleep(Duration::from_millis(25)),
             _ => return Err(HandBack),
+        }
+        if started.elapsed() > QUIET {
+            if let Some(errors) = errors.take() {
+                let _ = io::stderr().write_all(console::error_text(errors, "Waiting for another onenote command, which is renewing the sign-in...").as_bytes());
+            }
         }
     }
 }
 
+/// Where the cache file is, behind any link, or would be made; and the new
+/// one beside it.
+fn places(named: &Path) -> io::Result<(PathBuf, PathBuf)> {
+    let name = named.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+    let path = match fs::symlink_metadata(named) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => fs::canonicalize(named.parent().ok_or(io::ErrorKind::InvalidInput)?)?.join(name),
+        _ => fs::canonicalize(named)?,
+    };
+    let mut next = path.file_name().ok_or(io::ErrorKind::InvalidInput)?.to_os_string();
+    next.push(".new");
+    Ok((path.with_file_name(next), path))
+}
+
+/// `auth logout --all`: removes the cache, and gives whether there was one.
+/// It does not wait for the lock. The new file goes first: a command that is
+/// refreshing the sign-in right now then cannot put it in place any more,
+/// and one that has not got its answer yet finds the cache gone.
+pub fn discard(named: &Path) -> bool {
+    if let Ok((next, _)) = places(named) {
+        let _ = fs::remove_file(next);
+    }
+    fs::remove_file(named).is_ok()
+}
+
+/// Why the file cannot be replaced.
+enum Trouble {
+    /// The TypeScript can write it.
+    HandBack,
+    /// Nor can the TypeScript.
+    Error(io::Error),
+}
+
 impl Keeper {
-    /// Takes the lock on the cache file, which has to be there. `replace`
-    /// needs `prepare` first.
-    pub fn open(path: &Path) -> Result<Keeper, HandBack> {
-        let path = fs::canonicalize(path).map_err(|_| HandBack)?;
-        let dir = path.parent().ok_or(HandBack)?;
-        let lock = lock(dir)?;
-        let mut name = path.file_name().ok_or(HandBack)?.to_os_string();
-        name.push(".new");
-        Ok(Keeper { next: path.with_file_name(name), path, file: None, _lock: lock })
+    /// Takes the lock on the cache file, waiting for it as long as
+    /// `patience` says, and says so if there are `errors` to say it with.
+    /// `replace` needs `prepare` first.
+    pub fn open(named: &Path, patience: Duration, errors: Option<Errors>) -> Result<Keeper, HandBack> {
+        let (next, path) = places(named).map_err(|_| HandBack)?;
+        let lock = lock(path.parent().ok_or(HandBack)?, patience, errors)?;
+        let keeper = Keeper { named: named.to_path_buf(), next, path, file: None, _lock: lock };
+        keeper.recover();
+        Ok(keeper)
+    }
+
+    /// Looks after a new file that a killed command left. Whoever holds the
+    /// lock is the only one to use it. If it was filled, and the cache has
+    /// not been written since (nor removed: signed out), it takes the
+    /// cache's place; otherwise it is removed.
+    fn recover(&self) {
+        let Ok(new) = fs::symlink_metadata(&self.next) else { return };
+        let newer = || Ok::<_, io::Error>(new.modified()? >= fs::metadata(&self.path)?.modified()?);
+        let filled = || fs::read_to_string(&self.next).is_ok_and(|text| auth::holds_sign_in(&text));
+        let placed = new.is_file()
+            && newer().unwrap_or(false)
+            && filled()
+            && OpenOptions::new().write(true).open(&self.next).and_then(|file| file.sync_all()).and_then(|()| rename(&self.next, &self.path)).is_ok();
+        if !placed {
+            let _ = fs::remove_file(&self.next);
+        }
     }
 
     /// Makes the new file, with room on the disk. `HandBack` when the file
-    /// cannot be replaced by one that is like it.
-    pub fn prepare(&mut self) -> Result<(), HandBack> {
-        // One left by a process that was killed. Whoever holds the lock is
-        // the only one to use it.
-        let _ = fs::remove_file(&self.next);
-        self.make().map_err(|_| {
+    /// cannot be replaced by one that is like it, but written into; an error
+    /// when it cannot be written at all.
+    pub fn prepare(&mut self) -> Result<(), Fail> {
+        self.make().map_err(|trouble| {
             self.file = None;
             let _ = fs::remove_file(&self.next);
-            HandBack
+            match trouble {
+                Trouble::HandBack => Fail::HandBack,
+                Trouble::Error(error) => Fail::Error(format!("The sign-in in {} has to be changed, but cannot be saved: {error}. Nothing was changed, and no token was asked for.", self.named.display())),
+            }
         })
     }
 
-    fn make(&mut self) -> io::Result<()> {
+    fn make(&mut self) -> Result<(), Trouble> {
+        use io::ErrorKind::{NotFound, PermissionDenied, ReadOnlyFilesystem};
         // The TypeScript would write into the file, so it has to be writable.
-        let old = OpenOptions::new().read(true).write(true).open(&self.path)?;
-        let is = old.metadata()?;
-        if !is.is_file() {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
+        // (There is none after `auth logout --all` in another terminal.)
+        let old = match OpenOptions::new().read(true).write(true).open(&self.path).and_then(|file| file.metadata()) {
+            Ok(is) if is.is_file() => Some(is),
+            Err(error) if error.kind() == NotFound => None,
+            Err(error) if matches!(error.kind(), PermissionDenied | ReadOnlyFilesystem) => return Err(Trouble::Error(error)),
+            _ => return Err(Trouble::HandBack),
+        };
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut new = options.open(&self.next)?;
+        let mut new = options.open(&self.next).map_err(|error| {
+            // The directory is read-only, the file is not. The TypeScript
+            // writes `.keep` first, and the file only if that worked.
+            let kept = || cfg!(windows) || OpenOptions::new().write(true).open(self.named.with_file_name(".keep")).is_ok();
+            if error.kind() == PermissionDenied && old.is_some() && kept() {
+                Trouble::HandBack
+            } else {
+                Trouble::Error(error)
+            }
+        })?;
+        let room = vec![b' '; old.as_ref().map_or(0, |is| is.len() as usize) * 2 + ROOM];
+        new.write_all(&room).map_err(Trouble::Error)?;
         #[cfg(unix)]
-        {
+        if let Some(is) = &old {
             use std::os::unix::fs::{fchown, MetadataExt, PermissionsExt};
             // A second name of the file would keep the old tokens.
             if is.nlink() != 1 {
-                return Err(io::ErrorKind::Unsupported.into());
+                return Err(Trouble::HandBack);
             }
-            let ours = new.metadata()?;
+            let ours = new.metadata().map_err(|_| Trouble::HandBack)?;
             if (ours.uid(), ours.gid()) != (is.uid(), is.gid()) {
-                fchown(&new, Some(is.uid()), Some(is.gid()))?;
+                fchown(&new, Some(is.uid()), Some(is.gid())).map_err(|_| Trouble::HandBack)?;
             }
-            new.set_permissions(fs::Permissions::from_mode(is.mode() & 0o7777))?;
+            new.set_permissions(fs::Permissions::from_mode(is.mode() & 0o7777)).map_err(|_| Trouble::HandBack)?;
         }
-        let room = vec![b' '; is.len() as usize * 2 + ROOM];
-        new.write_all(&room)?;
-        new.sync_all()?;
+        new.sync_all().map_err(Trouble::Error)?;
         self.file = Some(new);
         Ok(())
     }
@@ -154,11 +236,6 @@ impl Keeper {
             let _ = dir.sync_all();
         }
         Ok(())
-    }
-
-    /// The path, for a message.
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 }
 
@@ -204,7 +281,7 @@ pub fn keep_file(path: &Path) {
 
 /// While it lives, SIGINT, SIGTERM and SIGHUP are looked after: until
 /// `hold`, they end the process as always (and the new file beside the cache
-/// is left, which the next refresh removes); from then on they wait until the
+/// is left, which the next refresh looks after); from then on they wait until the
 /// shield is dropped. A signal that was ignored before (`nohup`) stays
 /// ignored.
 #[cfg(unix)]

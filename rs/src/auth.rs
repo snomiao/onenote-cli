@@ -359,7 +359,61 @@ fn credential_key(home: &str, environment: &str, credential_type: &str, client: 
     lower(&format!("{home}-{environment}-{credential_type}-{client}-{realm}-{target}--"))
 }
 
+/// Whether this is a whole cache file with a refresh token in it.
+pub fn holds_sign_in(text: &str) -> bool {
+    let Ok(Json::Obj(cache)) = json::parse_any(text) else { return false };
+    let Some(Json::Obj(tokens)) = cache.get("RefreshToken") else { return false };
+    let mut secrets = tokens.entries().filter_map(|(_, entry)| entry.as_object()?.get("secret")?.as_str());
+    secrets.any(|secret| !secret.is_empty())
+}
+
+/// What is in the cache file at the moment an answer has to be put into it,
+/// when there is no handing back any more.
+pub enum Held {
+    /// No file: every account was signed out.
+    Gone,
+    /// Nothing, or a part of a file.
+    Damaged,
+    /// Something that must not be written over; why.
+    Closed(String),
+    Cache(Cache),
+}
+
 impl Cache {
+    pub fn empty(client_id: &str) -> Cache {
+        Cache { client_id: client_id.to_string(), accounts: Vec::new(), access_tokens: Vec::new(), refresh_tokens: Vec::new(), family: false, whole: Object::new() }
+    }
+
+    /// The cache file for `store` and `to_text`, also when it is of a shape
+    /// that `read` does not take: another program may have written it while
+    /// this one waited, and what it wrote has to stay.
+    pub fn held(client_id: &str) -> Held {
+        let Ok(path) = cache_path() else { return Held::Closed("there is no home directory".into()) };
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Held::Gone,
+            Err(error) => return Held::Closed(error.to_string()),
+        };
+        Cache::held_in(client_id, String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}'))
+    }
+
+    fn held_in(client_id: &str, content: &str) -> Held {
+        if let Ok(cache) = Cache::from_text(client_id, content) {
+            return if cache.is_empty() { Held::Damaged } else { Held::Cache(cache) };
+        }
+        match json::parse_any(content) {
+            Ok(Json::Obj(whole)) => {
+                let strange = |name: &&'static str| !matches!(whole.get(name), None | Some(Json::Null | Json::Obj(_)));
+                if let Some(name) = ["Account", "AccessToken", "RefreshToken", "IdToken", "AppMetadata"].into_iter().find(strange) {
+                    return Held::Closed(format!("the {name} in it is no object"));
+                }
+                Held::Cache(Cache { whole, ..Cache::empty(client_id) })
+            }
+            Err(json::ParseError::Unsupported) => Held::Closed("it cannot be read".into()),
+            _ => Held::Damaged,
+        }
+    }
+
     /// The cache as MSAL reads it for this client id; an empty one when
     /// there is no file, or an empty one.
     pub fn read(client_id: &str) -> Result<Cache, HandBack> {
@@ -369,7 +423,7 @@ impl Cache {
 
     fn from_text(client_id: &str, content: &str) -> Result<Cache, HandBack> {
         if content.is_empty() {
-            return Ok(Cache { client_id: client_id.to_string(), accounts: Vec::new(), access_tokens: Vec::new(), refresh_tokens: Vec::new(), family: false, whole: Object::new() });
+            return Ok(Cache::empty(client_id));
         }
         let Ok(Json::Obj(cache)) = json::parse(content) else { return Err(HandBack) };
         let accounts = section(&cache, "Account")?;
@@ -519,10 +573,6 @@ impl Cache {
     /// The cache as the next request finds it.
     pub fn again(&self) -> Result<Cache, HandBack> {
         Cache::from_text(&self.client_id, &self.to_text())
-    }
-
-    pub fn client(&self) -> &str {
-        &self.client_id
     }
 
     /// Whether there is nothing at all in the file.
@@ -943,5 +993,30 @@ mod tests {
         again.remove(0);
         assert_eq!(again.again().unwrap().accounts().len(), 0);
         assert!(!again.to_text().contains("parity-"));
+    }
+
+    #[test]
+    fn what_is_in_the_file_is_not_written_over_unless_it_is_damaged() {
+        for damaged in ["", " ", "{", "{\"Account\":{", "[]", "null", "{}"] {
+            assert!(matches!(Cache::held_in("c", damaged), Held::Damaged), "{damaged}");
+        }
+        for closed in [r#"{"RefreshToken":[]}"#, r#"{"Account":"x"}"#, &"[".repeat(300)] {
+            assert!(matches!(Cache::held_in("c", closed), Held::Closed(_)), "{closed}");
+        }
+        // An account from before tenant profiles, which `read` does not take.
+        let old = r#"{"Account":{"u.t-login.windows.net-t":{"home_account_id":"u.t"}},"RefreshToken":{"x":{"secret":"parity-rt-old"}},"More":[1]}"#;
+        assert!(Cache::from_text("c", old).is_err());
+        let Held::Cache(cache) = Cache::held_in("c", old) else { panic!("held") };
+        assert_eq!(cache.to_text(), r#"{"Account":{"u.t-login.windows.net-t":{"home_account_id":"u.t"}},"RefreshToken":{"x":{"secret":"parity-rt-old"}},"More":[1],"AccessToken":{},"IdToken":{},"AppMetadata":{}}"#);
+    }
+
+    #[test]
+    fn a_new_file_counts_when_it_is_whole() {
+        let whole = r#"{"RefreshToken":{"x":{"secret":"parity-rt"}}}"#;
+        assert!(holds_sign_in(whole));
+        assert!(holds_sign_in(&format!("{whole}   ")));
+        for other in ["", "   ", &whole[..whole.len() - 1], r#"{"RefreshToken":{}}"#, r#"{"RefreshToken":{"x":{"secret":""}}}"#] {
+            assert!(!holds_sign_in(other), "{other}");
+        }
     }
 }

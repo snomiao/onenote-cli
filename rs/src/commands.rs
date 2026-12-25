@@ -390,16 +390,14 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
 
 /// `logout(email)` and `logoutAll()`. The cache is written as login.rs
 /// writes it, under the same lock, so that a command that refreshes a token
-/// at the same moment does not bring an account back.
+/// at the same moment does not bring an account back. If the lock is not free
+/// in a few seconds (that command may have been stopped with Ctrl-Z), it is
+/// left to the JavaScript, which takes none. The other command reads the file
+/// again before it writes, and finds the account gone.
 fn logout(email: Option<&str>, all: bool, console: &mut Console) -> Result<(), Fail> {
     let path = auth::cache_path()?;
     if all {
-        // Nothing to lock when there is no file.
-        let _keeper = if std::fs::metadata(&path).is_ok() { Some(persist::Keeper::open(&path)?) } else { None };
-        console.log(match std::fs::remove_file(&path) {
-            Ok(()) => "Logged out all accounts. Token cache removed.",
-            Err(_) => "Already logged out (no cached tokens).",
-        });
+        console.log(if persist::discard(&path) { "Logged out all accounts. Token cache removed." } else { "Already logged out (no cached tokens)." });
         return Ok(());
     }
     let client = match auth::config()? {
@@ -434,7 +432,7 @@ fn logout(email: Option<&str>, all: bool, console: &mut Console) -> Result<(), F
         Ok(None)
     };
     if find(&cache)?.is_some() {
-        let mut keeper = persist::Keeper::open(&path)?;
+        let mut keeper = persist::Keeper::open(&path, std::time::Duration::from_secs(5), None)?;
         cache = auth::Cache::read(&client)?;
         if let Some(at) = find(&cache)? {
             let username = cache.accounts()[at].username.clone();

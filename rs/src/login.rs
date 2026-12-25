@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::auth::{self, Cache, Found, Token};
+use crate::auth::{self, Cache, Found, Held, Token};
 use crate::console::{self, Errors};
 use crate::graph::{Fail, Res};
 use crate::json::{self, Json, Object};
@@ -81,13 +81,21 @@ pub fn take_first() -> Option<String> {
 
 /// `loginBase()`: ONENOTE_LOGIN_BASE in the form ONENOTE_GRAPH_BASE has (only
 /// `http://127.0.0.1:<port>`), otherwise the service itself. Only the parity
-/// tests set it.
+/// tests set it, and it counts only in the home directory of one: a variable
+/// can come from a `.env` file in a directory somebody else has filled (the
+/// JavaScript's runtime loads it), and the refresh token must not go where
+/// that says.
 fn base() -> Result<String, HandBack> {
     match std::env::var("ONENOTE_LOGIN_BASE") {
-        Ok(value) if crate::graph::taken(&value) => Ok(value),
+        Ok(value) if crate::graph::taken(&value) && test_home(&auth::home()?.to_string_lossy()) => Ok(value),
         Ok(_) | Err(std::env::VarError::NotPresent) => Ok(LOGIN.to_string()),
         Err(std::env::VarError::NotUnicode(_)) => Err(HandBack),
     }
+}
+
+/// `/(^|[\\/])rustify-parity-/.test(homedir())`: a parity run's directory.
+fn test_home(home: &str) -> bool {
+    home.split(['/', '\\']).any(|part| part.starts_with("rustify-parity-"))
 }
 
 /// `getAccessToken()`. `printable`: whether an error of the command would be
@@ -105,7 +113,7 @@ pub fn token(client: &str, printable: bool) -> Res<Token> {
     cache.refresh_token()?;
 
     let path = auth::cache_path()?;
-    let mut keeper = Keeper::open(&path)?;
+    let mut keeper = Keeper::open(&path, persist::LOCK_TIMEOUT, Some(errors))?;
     // Another command may have refreshed it while this one waited for the
     // lock.
     let cache = Cache::read(client)?;
@@ -123,7 +131,7 @@ pub fn token(client: &str, printable: bool) -> Res<Token> {
     UNSAVED.store(true, Ordering::SeqCst);
     let refused = match service.refresh(&id, &secret, &home, why, &shield) {
         Reply::Tokens(answer) => {
-            let token = keep(&mut keeper, &path, cache, &answer, asked_at, Some(&home), errors);
+            let token = keep(&mut keeper, &path, client, cache, &answer, asked_at, Some(&home), errors);
             drop(keeper);
             drop(shield);
             return token;
@@ -133,53 +141,66 @@ pub fn token(client: &str, printable: bool) -> Res<Token> {
     };
     drop(keeper);
     drop(shield);
-    service.device_code(&path, &Refusal { id, error: refused }, errors)
+    service.device_code(&path, cache, &Refusal { id, error: refused }, errors)
 }
 
 /// Puts an answer with tokens into the cache file, and gives the access
-/// token. `cache` is the file as it was before the request.
-fn keep(keeper: &mut Keeper, path: &std::path::Path, cache: Cache, answer: &Object, asked_at: u64, refreshed: Option<&str>, errors: Errors) -> Res<Token> {
-    let client = cache.client().to_string();
+/// token. `before` is the file as it was before the request; `refreshed` the
+/// account whose refresh token was traded in, or `None` after a sign-in.
+#[allow(clippy::too_many_arguments)]
+fn keep(keeper: &mut Keeper, path: &std::path::Path, client: &str, before: Cache, answer: &Object, asked_at: u64, refreshed: Option<&str>, errors: Errors) -> Res<Token> {
     // As MSAL does, the file is read again: the TypeScript may have written
     // it in the meantime. It may also be writing it right now.
-    let mut latest = Err(HandBack);
+    let mut held = Cache::held(client);
     for _ in 0..40 {
-        // Gone: every account was signed out.
-        if matches!(std::fs::symlink_metadata(path), Err(error) if error.kind() == std::io::ErrorKind::NotFound) {
-            latest = Ok(None);
-            break;
-        }
-        latest = Cache::read(&client).map(Some);
-        if matches!(&latest, Ok(Some(cache)) if !cache.is_empty()) {
+        if matches!(held, Held::Cache(_) | Held::Gone) {
             break;
         }
         std::thread::sleep(Duration::from_millis(25));
+        held = Cache::held(client);
     }
-    // What cannot be read any more is replaced by what was there before.
-    let latest = match latest {
-        Ok(Some(latest)) if !latest.is_empty() => Some(latest),
-        Ok(None) => None,
-        _ => Some(cache),
+    let latest = match held {
+        Held::Cache(cache) => Ok(Some(cache)),
+        // Every account was signed out. That holds for the one that asked,
+        // but not for somebody who has signed in since.
+        Held::Gone if refreshed.is_some() => Ok(None),
+        Held::Gone => Ok(Some(Cache::empty(client))),
+        // What is damaged is replaced by what was there before; anything
+        // else is somebody's, and stays.
+        Held::Damaged => Ok(Some(before)),
+        Held::Closed(why) => Err(why),
     };
     let mut once = false;
-    if let Some(mut cache) = latest {
+    let saved = latest.and_then(|latest| {
+        let Some(mut cache) = latest else { return Ok(()) };
         // (An account that was signed out in the meantime stays so. MSAL
         // writes the file all the same.)
         let stored = cache.store(answer, asked_at, refreshed).is_ok();
-        match keeper.replace(&cache.to_text()) {
-            Ok(()) => {
-                persist::keep_file(path);
-                once = !matches!(cache.again().and_then(|cache| cache.access_token()), Ok(Found::Good(token)) if Some(token.secret.as_str()) == answer.get("access_token").and_then(Json::as_str));
-                if stored {
-                    UNSAVED.store(false, Ordering::SeqCst);
-                }
-            }
-            Err(error) => say(errors, &format!("The sign-in was renewed, but could not be saved in {}: {error}\nIf the next command asks you to sign in, that is why.", keeper.path().display())),
+        keeper.replace(&cache.to_text()).map_err(|error| error.to_string())?;
+        persist::keep_file(path);
+        // (A file `read` does not take says nothing about that.)
+        once = cache.again().is_ok_and(|cache| !matches!(cache.access_token(), Ok(Found::Good(token)) if Some(token.secret.as_str()) == answer.get("access_token").and_then(Json::as_str)));
+        if stored {
+            UNSAVED.store(false, Ordering::SeqCst);
         }
+        Ok(())
+    });
+    if let Err(why) = saved {
+        not_saved(path, &why, errors);
     }
+    usable(answer, asked_at, once)
+}
+
+fn not_saved(path: &std::path::Path, why: &str, errors: Errors) {
+    say(errors, &format!("The sign-in was renewed, but could not be saved in {}: {why}\nIf the next command asks you to sign in, that is why.", path.display()));
+}
+
+/// The access token in an answer. Without one the command ends: the
+/// JavaScript would only spend the new refresh token as well.
+fn usable(answer: &Object, asked_at: u64, once: bool) -> Res<Token> {
     let secret = answer.get("access_token").and_then(Json::as_str).unwrap_or("");
     if !auth::sendable(secret) {
-        return Err(Fail::HandBack);
+        return Err(Fail::Error("The sign-in service gave no access token that can be used. Run the command again.".into()));
     }
     let mut token = Token::new(secret.to_string(), auth::expiry(answer, asked_at));
     token.once = once;
@@ -294,7 +315,7 @@ impl Service {
     }
 
     /// `deviceCodeFlow(pca)`, after a refresh that was refused.
-    fn device_code(&self, path: &std::path::Path, refusal: &Refusal, errors: Errors) -> Res<Token> {
+    fn device_code(&self, path: &std::path::Path, before: Cache, refusal: &Refusal, errors: Errors) -> Res<Token> {
         let network = || Fail::Error("network_error: Network request failed".into());
         let start = self.post(DEVICE_CODE, &format!("scope={}&client_id={}", self.scope(), encode_uri_component(&self.client)), None, None).ok_or_else(network)?;
         // The callback prints what the service wants the user to read.
@@ -308,7 +329,7 @@ impl Service {
             _ => say(errors, &text("message")),
         }
         let copied = start.body.get("user_code").and_then(Json::as_str).map(|code| copy(code.to_string(), errors));
-        let done = self.poll(&start, &text("device_code"), path, refusal, errors);
+        let done = self.poll(&start, &text("device_code"), path, before, refusal, errors);
         // The TypeScript waits for it as well, except when it ends with an
         // error.
         if let (Some(copied), Ok(_)) = (copied, &done) {
@@ -318,7 +339,7 @@ impl Service {
     }
 
     /// `acquireTokenWithDeviceCode`: asks until the user has signed in.
-    fn poll(&self, start: &Answer, code: &str, path: &std::path::Path, refusal: &Refusal, errors: Errors) -> Res<Token> {
+    fn poll(&self, start: &Answer, code: &str, path: &std::path::Path, before: Cache, refusal: &Refusal, errors: Errors) -> Res<Token> {
         let number = |name: &str| match start.body.get(name) {
             Some(Json::Num(n)) => Some(*n),
             _ => None,
@@ -368,12 +389,20 @@ impl Service {
                         Reply::Refused { message, .. } => return Err(Fail::Error(message)),
                         Reply::Lost => return Err(Fail::Error("network_error: Network request failed".into())),
                     };
-                    // The lock and the room, now that they are needed.
-                    let stop = |_| Fail::Error("The sign-in could not be saved. Run `onenote auth login` to sign in.".into());
-                    let mut keeper = Keeper::open(path).map_err(stop)?;
-                    keeper.prepare().map_err(stop)?;
-                    let cache = Cache::read(&self.client).map_err(stop)?;
-                    return keep(&mut keeper, path, cache, &tokens, asked_at, None, errors);
+                    // The lock and the room, now that they are needed. The
+                    // user has signed in: without them the command goes on
+                    // all the same.
+                    if let Some(dir) = path.parent() {
+                        let _ = std::fs::create_dir_all(dir);
+                    }
+                    let opened = Keeper::open(path, persist::LOCK_TIMEOUT, Some(errors)).map_err(Fail::from).and_then(|mut keeper| keeper.prepare().map(|()| keeper));
+                    return match opened {
+                        Ok(mut keeper) => keep(&mut keeper, path, &self.client, before, &tokens, asked_at, None, errors),
+                        Err(_) => {
+                            not_saved(path, "it cannot be written", errors);
+                            usable(&tokens, asked_at, false)
+                        }
+                    };
                 }
             }
         }
@@ -516,6 +545,16 @@ mod tests {
             assert_eq!(parts, [8, 4, 4, 4, 12]);
             assert_eq!(&id[14..15], "4");
             assert!(matches!(&id[19..20], "8" | "9" | "a" | "b"));
+        }
+    }
+
+    #[test]
+    fn the_stand_in_counts_only_in_a_test() {
+        for home in ["/tmp/rustify-parity-x1/home", "C:\\Temp\\rustify-parity-x1\\home", "rustify-parity-"] {
+            assert!(test_home(home), "{home}");
+        }
+        for home in ["", "/", "/home/alice", "/home/not-rustify-parity-x", "C:\\Users\\alice"] {
+            assert!(!test_home(home), "{home}");
         }
     }
 
