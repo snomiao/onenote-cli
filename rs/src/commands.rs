@@ -1,8 +1,8 @@
 //! The commands of src/index.ts that ask Microsoft Graph: `ls`, the
 //! `notebooks`, `sections`, `section-groups` and `pages` commands, `read`,
-//! `export`, `rm`, `cp` and `rename`; with them `auth whoami`, `auth list`,
-//! `auth login` and `auth logout`, and yargs's own answers (`--help`, `--version`, a command line that
-//! is wrong).
+//! `export`, `rm`, `cp`, `rename`, `open` and `search --online`; with them
+//! `init`, `auth whoami`, `auth list`, `auth login` and `auth logout`, and
+//! yargs's own answers (`--help`, `--version`, a command line that is wrong).
 //!
 //! args.rs reads the command line, help.rs has what yargs prints. When a
 //! command fails, that is the command's help and the error, on stderr.
@@ -19,7 +19,7 @@ use crate::json::{self, Json};
 use crate::markdown::markdown_to_html;
 use crate::refs::{normalize_ref, Session};
 use crate::render::{encode_uri_component, sha4};
-use crate::{auth, export, help, jsurl, login, persist, read, HandBack, Machine};
+use crate::{auth, export, help, jsurl, login, online, persist, read, HandBack, Machine};
 
 /// The command's own values, in the names of src/index.ts.
 struct Listing {
@@ -30,7 +30,7 @@ struct Listing {
 /// Whether the command prints on stderr even when all goes well, or changes
 /// something: then it is started only where stderr can be written here.
 fn needs_errors(id: &str) -> bool {
-    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list" | "auth logout")
+    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list" | "auth logout" | "init" | "open" | "search")
 }
 
 /// Variables that change where fetch connects or whom it trusts: bun reads
@@ -346,7 +346,14 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
             console.log(&console.green("Page deleted."));
         }
         "cp" => copy(normalize_ref(text("src")), normalize_ref(text("dst")), session, console)?,
-        "auth whoami" | "auth list" => {
+        "open" => online::open(reference, session, console)?,
+        // The search in the index is search.rs's.
+        "search" if values.flag("online") => online::search(text("query"), session, console)?,
+        "auth whoami" | "auth list" | "init" => {
+            let whoami = id != "auth list";
+            if id == "init" {
+                session.graph.sign_in()?;
+            }
             let client = match auth::config()? {
                 auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
                 auth::Config::Client(client) => client,
@@ -354,18 +361,21 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
             let cache = auth::Cache::read(&client)?;
             let accounts = cache.accounts();
             if accounts.is_empty() {
-                console.log(if id == "auth whoami" { "Not logged in. Run `onenote auth login` to authenticate." } else { "No accounts logged in. Run `onenote auth login` to authenticate." });
+                console.log(if whoami { "Not logged in. Run `onenote auth login` to authenticate." } else { "No accounts logged in. Run `onenote auth login` to authenticate." });
             }
             for account in accounts {
                 console.log(&format!("{}  ({})", account.username, account.name.as_deref().unwrap_or("")));
-                if id == "auth whoami" {
+                if whoami {
                     console.log(&format!("  tenant: {}  env: {}", account.tenant_id, account.environment));
                 }
+            }
+            if id == "init" {
+                console.log(&console.green("\nReady. Try: onenote ls"));
             }
         }
         "auth login" => login::sign_in(console)?,
         "auth logout" => logout(values.text("email"), values.flag("all"), console)?,
-        // `open`, `sync` and the others.
+        // `sync`, `reindex`, and a search that search.rs has not taken.
         _ => return Err(Fail::HandBack),
     }
     Ok(())

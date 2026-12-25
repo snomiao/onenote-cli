@@ -305,9 +305,24 @@ impl Graph {
 
     /// `(await graphFetch(path)).text()`
     pub fn text(&self, path: &str) -> Res<String> {
+        self.read("GET", path, None)
+    }
+
+    /// `(await graphFetch(path, { method: "POST", body })).json()`, for a
+    /// POST that only asks (a search).
+    pub fn ask(&self, path: &str, body: &str) -> Res<Json> {
+        json::parse(&self.read("POST", path, Some(body))?).map_err(|_| Fail::HandBack)
+    }
+
+    /// `await getAccessToken()`
+    pub fn sign_in(&self) -> Res<()> {
+        self.token().map(drop)
+    }
+
+    fn read(&self, method: &str, path: &str, body: Option<&str>) -> Res<String> {
         let token = self.token()?;
         let url = self.address(path).ok_or(HandBack)?;
-        let request = Request { method: "GET", url: &url, content_type: Some("application/json"), body: None };
+        let request = Request { method, url: &url, content_type: Some("application/json"), body };
         let mut answer = self.send(&request, &token).map_err(|_| HandBack)?;
         let mut attempt = 0;
         while attempt < 5 && answer.status == 429 {

@@ -56,8 +56,6 @@ jobs:
       version: ${{ inputs.version }}
       npm-tag: ${{ inputs.npm_tag || 'latest' }}
       # Both commands are the same binary, which prints yargs's help itself.
-      # (--version is no use as the check: installed with bun, yargs cannot
-      # find the package and prints "unknown".)
       smoke: onenote --help
       smoke-expect: List notebooks, sections, or pages
       # Rust against TypeScript, on the binaries that were just built, on
@@ -78,6 +76,8 @@ jobs:
       #     hands a search on a console back anyway);
       #   - commands that refresh the sign-in side by side, killed, or with
       #     a full disk, which must not lose it (rs/parity/refresh.mjs);
+      #   - `auth login` played through on both, with a stand-in for the
+      #     service and for the browser (rs/parity/login.mjs);
       #   - `cargo test` in rs/, for the test that compares every time zone
       #     the binary reads with the time zone database of the bun that is
       #     installed here (inside bun on Linux; on macOS bun takes the
@@ -104,7 +104,8 @@ jobs:
       # who has to answer it. `auth setup` is answered by the binary itself
       # on every system (it prints the setup guide and needs nothing); it is
       # the one ported command that can run on a machine with no index.
-      # --help is the binary's too; `--no-md` is a spelling it leaves to
+      # --help is the binary's too, and --version, which has a dot in it (it
+      # said "unknown" once, where the package was not found); `--no-md` is a spelling it leaves to
       # yargs, which finds that the section and the title are missing.
       # `ls` with a path three deep fails before it signs in or asks Graph,
       # so the binary prints yargs's help and the error itself (exit 1)
@@ -115,6 +116,7 @@ jobs:
       # Windows; the parity job shows that on each.)
       smoke-extra: |
         [native] onenote-cli --help => List notebooks, sections, or pages
+        [native] onenote --version => . !> unknown
         [1] [handback] onenote-cli pages create --no-md => Missing required arguments: section, title
         [native] onenote auth setup => === onenote-cli OAuth Setup ===
         [native] onenote-cli auth setup => onenote auth login

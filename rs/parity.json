@@ -5759,7 +5759,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "a command line Rust does not read; yargs does"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "search yargs: -o",
@@ -5779,7 +5779,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "a command line Rust does not read; yargs does"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "search yargs: --help",

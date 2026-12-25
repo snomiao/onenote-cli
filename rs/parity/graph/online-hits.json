@@ -1,0 +1,103 @@
+{
+  "extends": "contoso",
+  "POST /v1.0/search/query": [
+    {
+      "json": {
+        "value": [
+          {
+            "searchTerms": [
+              "plan"
+            ],
+            "hitsContainers": [
+              {
+                "hits": [
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "the <c0>plan</c0> of<ddd/> <b>all</b> ",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one",
+                        "title": "Meetings"
+                      }
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "in a folder",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Shared/Team%20Notes/A%20%26%20B%23.one",
+                        "title": "A & B#"
+                      }
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "not found",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Work/Gone.one",
+                        "title": "Gone"
+                      }
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "<ddd/>",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one",
+                        "title": "Dots"
+                      }
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "  <x></x><i></i> ",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one",
+                        "title": "No text"
+                      }
+                    }
+                  }
+                ],
+                "total": 5,
+                "moreResultsAvailable": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "GET /v1.0/me/drive/root:/Notebooks/Work/Meetings.one?$select=webUrl": [
+    {
+      "json": {
+        "webUrl": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000201-0000-4000-8000-000000000201%7D&file=Meetings.one&action=edit&mobileredirect=true&x=1"
+      }
+    }
+  ],
+  "GET /v1.0/me/drive/root:/Shared/Team%20Notes/A%20%26%20B%23.one?$select=webUrl": [
+    {
+      "json": {
+        "webUrl": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B00000201-0000-4000-8000-000000000201%7D&file=Meetings.one&action=edit"
+      }
+    }
+  ]
+}

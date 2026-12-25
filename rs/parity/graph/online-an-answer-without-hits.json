@@ -1,0 +1,12 @@
+{
+  "extends": "contoso",
+  "POST /v1.0/search/query": [
+    {
+      "json": {
+        "value": [
+          {}
+        ]
+      }
+    }
+  ]
+}

@@ -28,7 +28,8 @@
 // is no client id and no token: every command that needs Graph ends at the
 // "Please configure your Azure AD app credentials" notice before it could
 // open a connection. `auth login`, `auth logout` and `open` (which starts a
-// browser) are not run at all.
+// browser) are not run here
+// but with a stand-in for all that: rs/parity-graph.gen.mjs, rs/parity/login.mjs.
 //
 // A case says who is expected to answer it:
 //   add(...)   the Rust binary, alone; a search only on Linux and macOS,
@@ -819,7 +820,8 @@ for (const [name, args] of [
   ["--version", ["plan", "--version"]],
 ]) {
   if (ANSWERED.includes(name)) usage(`search yargs: ${name}`, search(...args), NOTES);
-  else back(`search yargs: ${name}`, YARGS, search(...args), NOTES);
+  // (Asking Graph, as every command that does with this empty HOME.)
+  else back(`search yargs: ${name}`, ["--online", "-o"].includes(name) ? "no config.json: the TypeScript writes one first" : YARGS, search(...args), NOTES);
 }
 usage("search yargs: an option before the command", ["-g", "search", "plan"], NOTES);
 

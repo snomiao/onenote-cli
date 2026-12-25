@@ -35,6 +35,9 @@
 #   refresh   that no refresh token is lost: commands side by side, killed,
 #             with a full disk, before and after the TypeScript
 #             (rs/parity/refresh.mjs)
+#   login     `auth login` played through on both, with a stand-in for the
+#             sign-in service and for the browser: what is printed, asked and
+#             saved, and which redirects are refused (rs/parity/login.mjs)
 #   zones     `cargo test` in rs/: the unit tests, among them the one that
 #             compares every time zone the binary reads with the runtime's
 #             own time zone database, for 1970 to 2099 (rs/src/time.rs), and
@@ -91,8 +94,8 @@ if [ -z "$platform" ]; then
   esac
 fi
 case "$platform" in
-  win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph2 graph-handback0 graph-handback1 refresh unit" ts="python -I rs/parity/ts.py" terminal=no ;;
-  *) runs="plain terminal handback graph graph-terminal graph-handback refresh zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
+  win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph2 graph-handback0 graph-handback1 refresh login unit" ts="python -I rs/parity/ts.py" terminal=no ;;
+  *) runs="plain terminal handback graph graph-terminal graph-handback refresh login zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
 esac
 # The Graph cases: both sides behind the stand-in for Graph.
 graph="node rs/parity/graph.mjs"
@@ -156,6 +159,7 @@ for name in $runs; do
     graph-terminal) start graph-terminal node "$runner" --cases rs/parity-graph.json --ts "python3 rs/parity/terminal.py $graph $ts" --rs "python3 rs/parity/terminal.py $graph $binary" ;;
     graph-handback) start graph-handback graph_handback ;;
     refresh) start refresh node rs/parity/refresh.mjs "$binary" ;;
+    login) start login node rs/parity/login.mjs "$binary" ;;
     graph-handback[0-9]) start "$name" graph_lane "${name#graph-handback}" 2 --rs "$graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts ;;
     zones | unit) start "$name" cargo test --locked --manifest-path rs/Cargo.toml -- --nocapture ;;
   esac

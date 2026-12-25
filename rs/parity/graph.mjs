@@ -167,11 +167,16 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// Nor may anything open a browser: in the place of the program that would is
+// one that writes down what it was asked to open (in ~/opened). There is none
+// for Windows, where a case must not come as far as that.
+const pathName = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+
 server.listen(0, "127.0.0.1", () => {
   const { port } = server.address();
   const child = spawn(program, programArgs, {
     stdio: "inherit",
-    env: { ...process.env, ONENOTE_GRAPH_BASE: `http://127.0.0.1:${port}/v1.0`, ONENOTE_LOGIN_BASE: process.env.ONENOTE_LOGIN_BASE ?? `http://127.0.0.1:${port}/login` },
+    env: { ...process.env, [pathName]: `${path.join(import.meta.dirname, "bin")}${path.delimiter}${process.env[pathName] ?? ""}`, ONENOTE_GRAPH_BASE: `http://127.0.0.1:${port}/v1.0`, ONENOTE_LOGIN_BASE: process.env.ONENOTE_LOGIN_BASE ?? `http://127.0.0.1:${port}/login` },
   });
   const finish = (code) => {
     if (logFile) fs.writeFileSync(logFile, lines.length ? `${lines.join("\n")}\n` : "(no requests)\n");

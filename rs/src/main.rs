@@ -20,6 +20,7 @@ mod jsurl;
 mod login;
 mod loopback;
 mod markdown;
+mod online;
 mod paths;
 mod persist;
 mod read;
