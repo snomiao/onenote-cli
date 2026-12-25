@@ -20,11 +20,12 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
 use crate::auth;
 use crate::json::{self, Json};
 use crate::jsurl;
+use crate::login;
 use crate::HandBack;
 
 /// Where Graph is (src/graph-base.ts).
@@ -75,7 +76,7 @@ fn base() -> Result<String, HandBack> {
 }
 
 /// `/^http:\/\/127\.0\.0\.1:[0-9]{1,5}(\/[A-Za-z0-9._~-]+)*$/.test(value)`
-fn taken(value: &str) -> bool {
+pub fn taken(value: &str) -> bool {
     value.strip_prefix("http://127.0.0.1:").is_some_and(|rest| {
         let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
         let path = &rest[digits..];
@@ -85,7 +86,7 @@ fn taken(value: &str) -> bool {
 }
 
 /// `parseInt(text, 10)`: `None` for NaN.
-fn parse_int(text: &str) -> Option<f64> {
+pub fn parse_int(text: &str) -> Option<f64> {
     let text = text.trim_start_matches(json::is_js_whitespace);
     let (negative, digits) = match text.as_bytes().first() {
         Some(b'-') => (true, &text[1..]),
@@ -214,7 +215,8 @@ impl Done {
 
 pub struct Graph {
     base: String,
-    token: OnceLock<String>,
+    /// The access token, for as long as it is good.
+    token: Mutex<Option<auth::Token>>,
     /// `siteIdCache`: the site ids looked up so far.
     sites: HashMap<String, String>,
     /// Whether a failure would be printed here. When it would go back to
@@ -243,7 +245,7 @@ impl Graph {
     pub fn new(patient: bool) -> Result<Graph, HandBack> {
         Ok(Graph {
             base: base()?,
-            token: OnceLock::new(),
+            token: Mutex::new(None),
             sites: HashMap::new(),
             patient,
             reached: AtomicBool::new(false),
@@ -253,16 +255,28 @@ impl Graph {
         })
     }
 
-    /// `getAccessToken()`, which every request starts with.
-    fn token(&self) -> Res<&str> {
-        if let Some(token) = self.token.get() {
-            return Ok(token);
+    /// `getAccessToken()`, which every request starts with. The TypeScript
+    /// reads the cache every time; the token kept here is the one it would
+    /// find, until it is due to be refreshed.
+    fn token(&self) -> Res<String> {
+        // Requests may run side by side: one of them refreshes, the others
+        // wait for what it gets.
+        let mut held = self.token.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(token) = held.as_ref().filter(|token| !token.stale() || login::unsaved()) {
+            return Ok(token.secret.clone());
         }
         let token = match auth::config()? {
             auth::Config::Placeholder => return Err(Fail::Notice(auth::notice()?)),
-            auth::Config::Client(client) => auth::Cache::read(&client)?.access_token()?,
+            auth::Config::Client(client) => login::token(&client, self.patient),
         };
-        Ok(self.token.get_or_init(|| token))
+        match (token, held.as_ref()) {
+            (Ok(token), _) => Ok(held.insert(token).secret.clone()),
+            // After a change there is no way back, and this one is good for
+            // some minutes yet.
+            (Err(Fail::HandBack), Some(token)) if changed() => Ok(token.secret.clone()),
+            (Err(Fail::Error(_)), Some(token)) if changed() && !login::unsaved() => Ok(token.secret.clone()),
+            (Err(fail), _) => Err(fail),
+        }
     }
 
     /// What `graphFetch(path)` asks: a path below the Graph address, or a
@@ -294,14 +308,14 @@ impl Graph {
         let token = self.token()?;
         let url = self.address(path).ok_or(HandBack)?;
         let request = Request { method: "GET", url: &url, content_type: Some("application/json"), body: None };
-        let mut answer = self.send(&request, token).map_err(|_| HandBack)?;
+        let mut answer = self.send(&request, &token).map_err(|_| HandBack)?;
         let mut attempt = 0;
         while attempt < 5 && answer.status == 429 {
             if !self.patient {
                 return Err(Fail::HandBack);
             }
             wait(retry_delay(attempt, answer.retry_after.as_deref()).ok_or(HandBack)?);
-            answer = self.send(&request, token).map_err(|_| HandBack)?;
+            answer = self.send(&request, &token).map_err(|_| HandBack)?;
             attempt += 1;
         }
         let body = plain_text(answer.body.map_err(|_| HandBack)?).ok_or(HandBack)?;
@@ -338,19 +352,19 @@ impl Graph {
         }
         crate::js_fallback::commit();
         CHANGED.store(true, Ordering::SeqCst);
-        self.settle(&request, token)
+        self.settle(&request, &token)
     }
 
     /// `(await graphFetch(url)).json()` after a change was made: the state
     /// of a copy. It never hands back.
     pub fn poll(&self, url: &str) -> Res<Json> {
-        let token = self.token().map_err(|_| Fail::Error("The access token is gone.".into()))?;
+        let token = self.token().map_err(|fail| if fail == Fail::HandBack { Fail::Error("The access token is gone.".into()) } else { fail })?;
         // Any address on Graph's own host, in whichever version of it.
         let own = url.starts_with("https://graph.microsoft.com/") && self.base == GRAPH;
         let Some(address) = (if own { Some(url.to_string()) } else { self.address(url) }) else {
             return Err(Fail::Error(format!("The copy was started, but its state is not at an address of Microsoft Graph: {url}")));
         };
-        self.settle(&Request { method: "GET", url: &address, content_type: Some("application/json"), body: None }, token)?.json()
+        self.settle(&Request { method: "GET", url: &address, content_type: Some("application/json"), body: None }, &token)?.json()
     }
 
     /// Sends a request and reads its answer without ever handing back.
@@ -435,7 +449,7 @@ impl Graph {
         let request = Request { method: "GET", url: &url, content_type: None, body: None };
         let mut attempt = 0;
         let answer = loop {
-            let Ok(answer) = self.send(&request, token) else { return Ok(Download::Lost) };
+            let Ok(answer) = self.send(&request, &token) else { return Ok(Download::Lost) };
             if attempt == 6 || !matches!(answer.status, 429 | 503 | 504) {
                 break answer;
             }
@@ -662,7 +676,7 @@ mod tests {
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let mut graph = Graph::new(true).unwrap();
         graph.base = format!("http://{}", server.local_addr().unwrap());
-        graph.token.set("parity-test".into()).unwrap();
+        graph.token = Mutex::new(Some(auth::Token::new("parity-test".into(), u64::MAX)));
         let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let seen = count.clone();
         std::thread::spawn(move || {
@@ -721,7 +735,7 @@ mod tests {
     #[test]
     fn a_first_change_needs_a_connection() {
         let mut graph = Graph::new(true).unwrap();
-        graph.token.set("parity-test".into()).unwrap();
+        graph.token = Mutex::new(Some(auth::Token::new("parity-test".into(), u64::MAX)));
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         graph.base = format!("http://127.0.0.1:{port}");
         assert_eq!(graph.change("POST", "/x", None).map(|_| ()), Err(Fail::HandBack));

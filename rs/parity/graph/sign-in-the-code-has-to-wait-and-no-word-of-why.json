@@ -1,0 +1,9 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/devicecode": [
+    {
+      "status": 500,
+      "json": {}
+    }
+  ]
+}

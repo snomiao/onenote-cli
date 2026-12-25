@@ -1,0 +1,148 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000002
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 60,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-2",
+        "refresh_token": "parity-rt-alice-2",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    },
+    {
+      "status": 400,
+      "json": {
+        "error": "invalid_grant",
+        "error_description": "AADSTS70008: invalid_grant, says the stand-in.",
+        "error_codes": [
+          70008
+        ],
+        "timestamp": "2026-03-08 09:05:07Z",
+        "trace_id": "trace",
+        "correlation_id": "correlation"
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice-2": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000003
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 60,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-3",
+        "refresh_token": "parity-rt-alice-3",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice-3": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000004
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 60,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-4",
+        "refresh_token": "parity-rt-alice-4",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice-4": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000005
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 60,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-5",
+        "refresh_token": "parity-rt-alice-5",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice-5": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000006
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 60,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-6",
+        "refresh_token": "parity-rt-alice-6",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ],
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice-6": [
+    {
+      "claims": {
+        "oid": "aaaaaaaa-0000-4000-8000-00000000a11c",
+        "tid": "cccccccc-0000-4000-8000-00000000c0de",
+        "name": "Alice Example",
+        "preferred_username": "alice@contoso.example",
+        "sub": "sub-alice",
+        "ver": "2.0",
+        "iat": 1765000007
+      },
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 60,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-7",
+        "refresh_token": "parity-rt-alice-7",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ]
+}

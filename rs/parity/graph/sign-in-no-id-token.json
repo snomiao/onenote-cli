@@ -1,0 +1,16 @@
+{
+  "extends": "reads",
+  "POST /login/common/oauth2/v2.0/token refresh_token=parity-rt-alice": [
+    {
+      "json": {
+        "token_type": "Bearer",
+        "scope": "Notes.Read Notes.ReadWrite Notes.Read.All Notes.ReadWrite.All Files.Read Files.Read.All Files.ReadWrite Files.ReadWrite.All Sites.Read.All User.Read profile openid email",
+        "expires_in": 3600,
+        "ext_expires_in": 3600,
+        "access_token": "parity-at-alice-2",
+        "refresh_token": "parity-rt-alice-2",
+        "client_info": "eyJ1aWQiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMGExMWMiLCJ1dGlkIjoiY2NjY2NjY2MtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDBjMGRlIn0"
+      }
+    }
+  ]
+}

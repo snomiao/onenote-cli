@@ -29,6 +29,8 @@ net = ["dep:ureq"]
 # brings aws-lc-rs instead of ring, which wants cmake and NASM on some
 # targets.
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"], optional = true }
+# A random id for each request to the sign-in service.
+getrandom = "0.2"
 # The TypeScript's own regular expressions, which turn a page into Markdown,
 # run as they are written there: this crate reads JavaScript's syntax and
 # matches by its rules (a backreference, `\s`, `/i`).

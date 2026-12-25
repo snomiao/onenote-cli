@@ -5,21 +5,28 @@
 //! reads it, for the shape MSAL itself writes after `onenote auth login`:
 //! every key is the one MSAL makes for its entry, every account carries its
 //! tenant profiles, every credential type is in its own section. Anything
-//! else, and every situation in which MSAL would go to the network or change
-//! the file, is `HandBack`:
+//! else is `HandBack`, among it:
 //!
-//! - no account, or no single access token that fits (MSAL starts the
-//!   device-code sign-in, or refreshes);
-//! - an access token that has expired, expires within ten minutes (MSAL
-//!   refreshes five minutes before), is due to be refreshed (`refresh_on`),
-//!   or was cached in the future (MSAL takes the clock for turned back);
+//! - no account, or no refresh token for it (MSAL starts the device-code
+//!   sign-in);
+//! - two access tokens that fit (MSAL drops both);
+//! - an access token that is good but due to be refreshed (`refresh_on`; MSAL
+//!   uses it and refreshes behind the program's back);
 //! - an account in the format before tenant profiles (MSAL rewrites it);
 //! - two ID tokens for one tenant profile (MSAL deletes both);
+//! - a refresh token of a family of client ids (Microsoft's own programs);
 //! - an authority other than https://login.microsoftonline.com/common.
 //!
-//! The token itself is never printed, logged or written anywhere. It goes
-//! only into the Authorization header of a request to the Graph address
-//! (graph.rs), as in the TypeScript.
+//! An access token that has expired is refreshed by login.rs. What the
+//! sign-in service answers goes into the cache through `Cache::store`, which
+//! makes the file MSAL would write: the entries MSAL changes are changed, and
+//! everything else in the file, known here or not, stays as and where it is.
+//!
+//! The tokens are never printed, logged or put into an error. The access
+//! token goes only into the Authorization header of a request to the Graph
+//! address (graph.rs), as in the TypeScript, the refresh token only into the
+//! body of a request to the sign-in service (login.rs), and both into the
+//! cache file they came from (persist.rs).
 
 use std::path::PathBuf;
 
@@ -35,13 +42,19 @@ const AUTHORITY: &str = "https://login.microsoftonline.com/common";
 const ALIASES: [&str; 4] = ["login.microsoftonline.com", "login.windows.net", "login.microsoft.com", "sts.windows.net"];
 
 /// `SCOPES` in src/auth.ts: what every token is asked for.
-const SCOPES: [&str; 9] = ["Notes.Read", "Notes.ReadWrite", "Notes.Read.All", "Notes.ReadWrite.All", "Files.Read", "Files.Read.All", "Files.ReadWrite", "Files.ReadWrite.All", "Sites.Read.All"];
+pub const SCOPES: [&str; 9] = ["Notes.Read", "Notes.ReadWrite", "Notes.Read.All", "Notes.ReadWrite.All", "Files.Read", "Files.Read.All", "Files.ReadWrite", "Files.ReadWrite.All", "Sites.Read.All"];
+
+/// The one of them MSAL writes new entries under (`getPreferredCache()`).
+const PREFERRED: &str = "login.windows.net";
+
+/// What MSAL adds to every request's scopes (`OIDC_DEFAULT_SCOPES`), and the
+/// scopes it does not count when it compares two tokens (`OIDC_SCOPES`).
+pub const OIDC_DEFAULT_SCOPES: [&str; 3] = ["openid", "profile", "offline_access"];
+const OIDC_SCOPES: [&str; 4] = ["openid", "profile", "offline_access", "email"];
 
 /// MSAL refreshes a token this many seconds before it expires
-/// (`tokenRenewalOffsetSeconds`); this hands back as many seconds earlier
-/// again.
+/// (`tokenRenewalOffsetSeconds`).
 const RENEWAL: u64 = 300;
-const MARGIN: u64 = 300;
 
 /// The client id, when the configuration is one the TypeScript signs in with.
 pub enum Config {
@@ -172,8 +185,14 @@ fn seconds(value: &str) -> Result<u64, HandBack> {
     value.parse().map_err(|_| HandBack)
 }
 
-fn now() -> Result<u64, HandBack> {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).map_err(|_| HandBack)
+/// `TimeUtils.nowSeconds()`: rounded, not cut off. A clock before 1970 is 0.
+pub fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| (d.as_millis() as u64 + 500) / 1000)
+}
+
+/// `~/.onenote-cli/msal-cache.json`
+pub fn cache_path() -> Result<PathBuf, HandBack> {
+    Ok(home()?.join(".onenote-cli").join("msal-cache.json"))
 }
 
 /// A key as `JSON.parse` keeps it, if no array index moves it to the front
@@ -182,11 +201,54 @@ fn plain_key(key: &str) -> bool {
     !(!key.is_empty() && key.len() <= 10 && key.bytes().all(|b| b.is_ascii_digit()) && (key == "0" || !key.starts_with('0')))
 }
 
+/// An access token for Graph.
+#[derive(Clone)]
+pub struct Token {
+    pub secret: String,
+    expires_on: u64,
+    /// MSAL would not find it in the cache, and ask for another one for the
+    /// next request: the service gave it for fewer scopes than were asked for
+    /// (as for a personal account), say.
+    pub once: bool,
+}
+
+impl Token {
+    pub fn new(secret: String, expires_on: u64) -> Token {
+        Token { secret, expires_on, once: false }
+    }
+
+    /// Whether MSAL would refresh it now (`isTokenExpired`).
+    pub fn stale(&self) -> bool {
+        self.once || now() + RENEWAL > self.expires_on
+    }
+}
+
+/// What `acquireTokenSilent` finds in the cache.
+pub enum Found {
+    Good(Token),
+    /// The refresh token has to be traded for a new access token. The number
+    /// is what MSAL tells the sign-in service about why (`CacheOutcome`): 2,
+    /// there is no access token that fits; 3, it has expired.
+    Stale(u8),
+}
+
 /// What MSAL keeps in memory of the cache file, for the parts read here.
 pub struct Cache {
     client_id: String,
     accounts: Vec<Account>,
     access_tokens: Vec<AccessToken>,
+    refresh_tokens: Vec<RefreshToken>,
+    /// Whether the client id is one of a family that shares refresh tokens.
+    family: bool,
+    /// The file as it is.
+    whole: Object,
+}
+
+struct RefreshToken {
+    home_account_id: String,
+    environment: String,
+    client_id: String,
+    secret: String,
 }
 
 struct AccessToken {
@@ -285,7 +347,7 @@ fn same_cloud(a: &str, b: &str) -> bool {
 
 /// `toLowerCase()` of text that is ASCII; anything else hands back rather
 /// than depend on which Unicode version lowercases it.
-fn lower(text: &str) -> Result<String, HandBack> {
+pub fn lower(text: &str) -> Result<String, HandBack> {
     if !text.is_ascii() {
         return Err(HandBack);
     }
@@ -297,16 +359,73 @@ fn credential_key(home: &str, environment: &str, credential_type: &str, client: 
     lower(&format!("{home}-{environment}-{credential_type}-{client}-{realm}-{target}--"))
 }
 
+/// Whether this is a whole cache file with a refresh token in it.
+pub fn holds_sign_in(text: &str) -> bool {
+    let Ok(Json::Obj(cache)) = json::parse_any(text) else { return false };
+    let Some(Json::Obj(tokens)) = cache.get("RefreshToken") else { return false };
+    let mut secrets = tokens.entries().filter_map(|(_, entry)| entry.as_object()?.get("secret")?.as_str());
+    secrets.any(|secret| !secret.is_empty())
+}
+
+/// What is in the cache file at the moment an answer has to be put into it,
+/// when there is no handing back any more.
+pub enum Held {
+    /// No file: every account was signed out.
+    Gone,
+    /// Nothing, or a part of a file.
+    Damaged,
+    /// Something that must not be written over; why.
+    Closed(String),
+    Cache(Cache),
+}
+
 impl Cache {
+    pub fn empty(client_id: &str) -> Cache {
+        Cache { client_id: client_id.to_string(), accounts: Vec::new(), access_tokens: Vec::new(), refresh_tokens: Vec::new(), family: false, whole: Object::new() }
+    }
+
+    /// The cache file for `store` and `to_text`, also when it is of a shape
+    /// that `read` does not take: another program may have written it while
+    /// this one waited, and what it wrote has to stay.
+    pub fn held(client_id: &str) -> Held {
+        let Ok(path) = cache_path() else { return Held::Closed("there is no home directory".into()) };
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Held::Gone,
+            Err(error) => return Held::Closed(error.to_string()),
+        };
+        Cache::held_in(client_id, String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}'))
+    }
+
+    fn held_in(client_id: &str, content: &str) -> Held {
+        if let Ok(cache) = Cache::from_text(client_id, content) {
+            return if cache.is_empty() { Held::Damaged } else { Held::Cache(cache) };
+        }
+        match json::parse_any(content) {
+            Ok(Json::Obj(whole)) => {
+                let strange = |name: &&'static str| !matches!(whole.get(name), None | Some(Json::Null | Json::Obj(_)));
+                if let Some(name) = ["Account", "AccessToken", "RefreshToken", "IdToken", "AppMetadata"].into_iter().find(strange) {
+                    return Held::Closed(format!("the {name} in it is no object"));
+                }
+                Held::Cache(Cache { whole, ..Cache::empty(client_id) })
+            }
+            Err(json::ParseError::Unsupported) => Held::Closed("it cannot be read".into()),
+            _ => Held::Damaged,
+        }
+    }
+
     /// The cache as MSAL reads it for this client id; an empty one when
     /// there is no file, or an empty one.
     pub fn read(client_id: &str) -> Result<Cache, HandBack> {
-        let path = home()?.join(".onenote-cli").join("msal-cache.json");
-        let content = read_text(&path)?.unwrap_or_default();
+        let content = read_text(&cache_path()?)?.unwrap_or_default();
+        Cache::from_text(client_id, &content)
+    }
+
+    fn from_text(client_id: &str, content: &str) -> Result<Cache, HandBack> {
         if content.is_empty() {
-            return Ok(Cache { client_id: client_id.to_string(), accounts: Vec::new(), access_tokens: Vec::new() });
+            return Ok(Cache::empty(client_id));
         }
-        let Ok(Json::Obj(cache)) = json::parse(&content) else { return Err(HandBack) };
+        let Ok(Json::Obj(cache)) = json::parse(content) else { return Err(HandBack) };
         let accounts = section(&cache, "Account")?;
         let id_tokens = section(&cache, "IdToken")?;
         let access_tokens = section(&cache, "AccessToken")?;
@@ -321,10 +440,28 @@ impl Cache {
             }
         }
         // MSAL sorts entries by their credential type, not by section.
-        for (_, entry) in &refresh_tokens.0 {
-            if text(entry, "credential_type")? != "RefreshToken" {
+        let mut refresh = Vec::new();
+        for (key, entry) in &refresh_tokens.0 {
+            let token = RefreshToken {
+                home_account_id: text(entry, "home_account_id")?.to_string(),
+                environment: text(entry, "environment")?.to_string(),
+                client_id: text(entry, "client_id")?.to_string(),
+                secret: text(entry, "secret")?.to_string(),
+            };
+            let owner = optional_text(entry, "family_id")?.filter(|family| !family.is_empty()).unwrap_or(&token.client_id);
+            let (realm, target) = (optional_text(entry, "realm")?.unwrap_or(""), optional_text(entry, "target")?.unwrap_or(""));
+            if text(entry, "credential_type")? != "RefreshToken" || *key != credential_key(&token.home_account_id, &token.environment, "RefreshToken", owner, realm, target)? {
                 return Err(HandBack);
             }
+            refresh.push(token);
+        }
+        let mut family = false;
+        for (key, entry) in &app_metadata.0 {
+            // MSAL drops an entry whose key does not begin so.
+            if !key.starts_with("appmetadata-") {
+                return Err(HandBack);
+            }
+            family |= text(entry, "client_id")? == client_id && optional_text(entry, "family_id")?.is_some_and(|family| !family.is_empty());
         }
 
         let mut ids = Vec::new();
@@ -430,16 +567,25 @@ impl Cache {
                 list.push(account);
             }
         }
-        Ok(Cache { client_id: client_id.to_string(), accounts: list, access_tokens: tokens })
+        Ok(Cache { client_id: client_id.to_string(), accounts: list, access_tokens: tokens, refresh_tokens: refresh, family, whole: cache })
+    }
+
+    /// The cache as the next request finds it.
+    pub fn again(&self) -> Result<Cache, HandBack> {
+        Cache::from_text(&self.client_id, &self.to_text())
+    }
+
+    /// Whether there is nothing at all in the file.
+    pub fn is_empty(&self) -> bool {
+        self.whole.is_empty()
     }
 
     pub fn accounts(&self) -> &[Account] {
         &self.accounts
     }
 
-    /// What `acquireTokenSilent` gives for the first account, when it gives
-    /// a cached token without going to the network.
-    pub fn access_token(&self) -> Result<String, HandBack> {
+    /// What `acquireTokenSilent` finds for the first account.
+    pub fn access_token(&self) -> Result<Found, HandBack> {
         let account = self.accounts.first().ok_or(HandBack)?;
         let realm = if account.tenant_id.is_empty() { "common".to_string() } else { lower(&account.tenant_id)? };
         let wanted: Vec<String> = SCOPES.iter().map(|scope| scope.to_ascii_lowercase()).collect();
@@ -455,16 +601,351 @@ impl Cache {
                     && wanted.iter().all(|scope| has.contains(scope))
             })
             .collect();
-        let [token] = matching[..] else { return Err(HandBack) };
-        let now = now()?;
-        if token.cached_at > now || token.expires_on <= now + RENEWAL + MARGIN || token.refresh_on.is_some_and(|at| at <= now + MARGIN) {
+        let token = match matching[..] {
+            [] => return Ok(Found::Stale(2)),
+            [token] => token,
+            _ => return Err(HandBack),
+        };
+        let now = now();
+        let found = Token::new(token.secret.clone(), token.expires_on);
+        // A time of caching in the future: the clock was turned back.
+        if token.cached_at > now || found.stale() {
+            return Ok(Found::Stale(3));
+        }
+        if token.refresh_on.is_some_and(|at| at <= now) || !sendable(&token.secret) {
             return Err(HandBack);
         }
-        // Only what can go into a header as it is.
-        if token.secret.is_empty() || !token.secret.bytes().all(|b| (0x21..0x7f).contains(&b)) {
+        Ok(Found::Good(found))
+    }
+
+    /// The refresh token MSAL takes for the first account, and the account's
+    /// `homeAccountId`.
+    pub fn refresh_token(&self) -> Result<(&str, &str), HandBack> {
+        let account = self.accounts.first().ok_or(HandBack)?;
+        if self.family {
             return Err(HandBack);
         }
-        Ok(token.secret.clone())
+        self.refresh_tokens
+            .iter()
+            .find(|token| token.client_id == self.client_id && token.home_account_id == account.home_account_id && same_cloud(&account.environment, &token.environment))
+            .filter(|token| !token.secret.is_empty())
+            .map(|token| (token.secret.as_str(), account.home_account_id.as_str()))
+            .ok_or(HandBack)
+    }
+
+    /// The file as MSAL writes it back (`TokenCache.serialize`).
+    pub fn to_text(&self) -> String {
+        let mut whole = self.whole.clone();
+        // MSAL adds the sections that are not there, in this order.
+        for name in ["Account", "AccessToken", "RefreshToken", "IdToken", "AppMetadata"] {
+            if !matches!(whole.get(name), Some(Json::Obj(_))) {
+                whole.set(name, Json::Obj(Object::new()));
+            }
+        }
+        // It reads the tenant profiles, which are JSON in a string, and
+        // writes them anew.
+        for (_, account) in objects(&mut whole, "Account") {
+            if let Some(Json::Arr(profiles)) = account.get_mut("tenantProfiles") {
+                for profile in profiles {
+                    if let Some(Ok(parsed)) = profile.as_str().map(json::parse) {
+                        *profile = Json::Str(parsed.compact());
+                    }
+                }
+            }
+        }
+        Json::Obj(whole).compact()
+    }
+
+    /// `handleServerTokenResponse` and `saveCacheRecord`: puts the tokens of
+    /// an answer of the sign-in service into the cache. `asked_at` is the
+    /// time just before the request, `refreshed` the `homeAccountId` whose
+    /// refresh token was traded in, if one was.
+    ///
+    /// `Err` when nothing was put in: MSAL does not store tokens for an
+    /// account that is not in the cache any more (signed out in the
+    /// meantime).
+    pub fn store(&mut self, answer: &Object, asked_at: u64, refreshed: Option<&str>) -> Result<(), Unknown> {
+        let field = |name: &str| answer.get(name).and_then(Json::as_str).filter(|value| !value.is_empty());
+        let id_token = field("id_token").and_then(|secret| Some((secret, payload(secret)?)));
+        let claim = |name: &str| id_token.as_ref().and_then(|(_, claims)| claims.get(name)).and_then(Json::as_str).filter(|value| !value.is_empty());
+        let client_info = field("client_info").and_then(|info| match json::parse_any(&String::from_utf8(base64url(info.trim_end_matches('='))?).ok()?).ok()? {
+            Json::Obj(info) => Some((info.get("uid")?.as_str()?.to_string(), info.get("utid")?.as_str()?.to_string())),
+            _ => None,
+        });
+        // `generateHomeAccountId`. (An answer to a refresh that does not say
+        // whose it is, which Microsoft does not send, is for the account that
+        // asked: its new refresh token must not be lost.)
+        let home = match &client_info {
+            Some((uid, utid)) if !uid.is_empty() && !utid.is_empty() => format!("{uid}.{utid}"),
+            _ => refreshed.or(claim("sub")).unwrap_or("").to_string(),
+        };
+        let tenant = ["tid", "tfp", "acr"].into_iter().find_map(claim);
+
+        // `buildAccountToCache`: the account as it is, with the tenant added
+        // if it is a new one.
+        let known = objects(&mut self.whole, "Account").into_iter().find(|(key, _)| key.starts_with(&home.to_lowercase())).map(|(key, _)| key);
+        if refreshed.is_some() && known.is_none() {
+            return Err(Unknown);
+        }
+        if id_token.is_some() {
+            let home_tenant = home.split('.').nth(1);
+            let profile = |tenant: &str, local: &str| {
+                let mut profile = Object::new();
+                profile.set("tenantId", json::string(tenant));
+                profile.set("localAccountId", json::string(local));
+                if let Some(name) = id_token.as_ref().and_then(|(_, claims)| claims.get("name")) {
+                    profile.set("name", name.clone());
+                }
+                profile.set("isHomeTenant", Json::Bool(!tenant.is_empty() && home_tenant == Some(tenant)));
+                Json::Str(Json::Obj(profile).compact())
+            };
+            let local = claim("oid").or(claim("sub")).unwrap_or("");
+            match &known {
+                Some(key) => {
+                    let Some(Json::Obj(account)) = self.section("Account").get_mut(key) else { return Err(Unknown) };
+                    let tenant = tenant.or(account.get("realm").and_then(Json::as_str)).unwrap_or("").to_string();
+                    if let Some(Json::Arr(profiles)) = account.get_mut("tenantProfiles") {
+                        let is_there = profiles.iter().filter_map(|profile| json::parse(profile.as_str()?).ok()).any(|profile| matches!(profile.prop("tenantId"), Ok(Some(Json::Str(id))) if *id == tenant));
+                        if !tenant.is_empty() && !is_there {
+                            profiles.push(profile(&tenant, local));
+                        }
+                    }
+                }
+                None => {
+                    // `AccountEntity.createAccount`
+                    let (uid, utid) = client_info.clone().unwrap_or_default();
+                    let or = |first: String, then: Option<&str>| if first.is_empty() { then.unwrap_or("").to_string() } else { first };
+                    let realm = or(utid, tenant);
+                    let email = id_token.as_ref().and_then(|(_, claims)| match claims.get("emails") {
+                        Some(Json::Arr(emails)) => emails.first().and_then(Json::as_str),
+                        _ => None,
+                    });
+                    let mut account = Object::new();
+                    for (name, value) in [
+                        ("home_account_id", home.clone()),
+                        ("environment", PREFERRED.to_string()),
+                        ("realm", realm.clone()),
+                        ("local_account_id", or(uid, claim("oid").or(claim("sub")))),
+                        ("username", claim("preferred_username").or(claim("upn")).or(email).unwrap_or("").to_string()),
+                        ("authority_type", "MSSTS".to_string()),
+                        ("name", claim("name").unwrap_or("").to_string()),
+                    ] {
+                        account.set(name, Json::Str(value));
+                    }
+                    if let Some(info) = field("client_info") {
+                        account.set("client_info", json::string(info));
+                    }
+                    account.set("tenantProfiles", Json::Arr(vec![profile(tenant.unwrap_or(""), local)]));
+                    let key = format!("{home}-{PREFERRED}-{}", home_tenant.filter(|tenant| !tenant.is_empty()).unwrap_or(&realm)).to_lowercase();
+                    self.section("Account").set(&key, Json::Obj(account));
+                }
+            }
+        }
+
+        let client = self.client_id.clone();
+        if let Some((secret, _)) = &id_token {
+            self.put("IdToken", &home, "IdToken", &client, "", &[("secret", Some(secret.to_string())), ("realm", Some(tenant.unwrap_or("").to_string()))]);
+        }
+
+        if let Some(secret) = field("access_token") {
+            let target = match field("scope") {
+                Some(scopes) => scope_set(scopes.split(' ')),
+                None => scope_set(SCOPES.into_iter().chain(OIDC_DEFAULT_SCOPES)),
+            };
+            let realm = tenant.unwrap_or("common");
+            self.drop_replaced(&home, realm, &target);
+            let expires_on = asked_at as f64 + seconds_in(answer, "expires_in");
+            let refresh_in = seconds_in(answer, "refresh_in");
+            let written = |seconds: f64| Some(json::number_to_string(seconds));
+            self.put(
+                "AccessToken",
+                &home,
+                "AccessToken",
+                &client,
+                "",
+                &[
+                    ("secret", Some(secret.to_string())),
+                    ("realm", Some(realm.to_string())),
+                    ("target", Some(target.join(" "))),
+                    ("cached_at", Some(now().to_string())),
+                    ("expires_on", written(expires_on)),
+                    ("extended_expires_on", written(expires_on + seconds_in(answer, "ext_expires_in"))),
+                    ("refresh_on", if refresh_in > 0.0 { written(asked_at as f64 + refresh_in) } else { None }),
+                    ("key_id", None),
+                    ("token_type", Some(field("token_type").unwrap_or("Bearer").to_string())),
+                    ("requestedClaims", None),
+                    ("requestedClaimsHash", None),
+                    ("userAssertionHash", None),
+                ],
+            );
+        }
+
+        let family = field("foci");
+        if let Some(secret) = field("refresh_token") {
+            self.put("RefreshToken", &home, "RefreshToken", &client, family.unwrap_or(""), &[("secret", Some(secret.to_string())), ("family_id", family.map(str::to_string)), ("target", None), ("realm", None)]);
+        }
+        if let Some(family) = family {
+            let mut metadata = Object::new();
+            metadata.set("client_id", json::string(&client));
+            metadata.set("environment", json::string(PREFERRED));
+            metadata.set("family_id", json::string(family));
+            let key = format!("appmetadata-{PREFERRED}-{client}").to_lowercase();
+            merge(self.section("AppMetadata"), &key, metadata.entries().map(|(name, value)| (name, Some(value.clone()))).collect());
+        }
+        Ok(())
+    }
+
+    /// `removeAccount(account)` for the account of that name (its place in
+    /// `accounts()`): the account and every token of its, for any client.
+    pub fn remove(&mut self, at: usize) {
+        let Some(account) = self.accounts.get(at) else { return };
+        let id = format!("{}-{}", account.home_account_id, account.environment).to_lowercase();
+        let tenant = account.home_account_id.split('.').nth(1).filter(|tenant| !tenant.is_empty()).unwrap_or(&account.tenant_id);
+        let key = format!("{id}-{tenant}").to_lowercase();
+        // MSAL looks the account up by that key and does nothing without it.
+        if self.section("Account").get(&key).is_none() {
+            return;
+        }
+        for section in ["IdToken", "AccessToken", "RefreshToken", "Account", "AppMetadata"] {
+            let entries = self.section(section);
+            for key in entries.keys() {
+                if key.contains(&id) {
+                    entries.remove(&key);
+                }
+            }
+        }
+    }
+
+    /// A section of the file, which is made if it is not there.
+    fn section(&mut self, name: &str) -> &mut Object {
+        if !matches!(self.whole.get(name), Some(Json::Obj(_))) {
+            // In MSAL's order (see `to_text`).
+            for name in ["Account", "AccessToken", "RefreshToken", "IdToken", "AppMetadata"] {
+                if !matches!(self.whole.get(name), Some(Json::Obj(_))) {
+                    self.whole.set(name, Json::Obj(Object::new()));
+                }
+            }
+        }
+        match self.whole.get_mut(name) {
+            Some(Json::Obj(section)) => section,
+            _ => unreachable!("one of the five sections"),
+        }
+    }
+
+    /// Writes one credential. An entry of the same key keeps its place and
+    /// whatever else it has.
+    fn put(&mut self, section: &str, home: &str, kind: &str, client: &str, family: &str, more: &[(&str, Option<String>)]) {
+        let value = |name: &str| more.iter().find(|(field, _)| *field == name).and_then(|(_, value)| value.as_deref()).unwrap_or("");
+        // Only an access token that is no bearer token is another kind, with
+        // its scheme in the key.
+        let scheme = Some(value("token_type").to_lowercase()).filter(|scheme| scheme != "bearer").unwrap_or_default();
+        let kind = if scheme.is_empty() { kind } else { "AccessToken_With_AuthScheme" };
+        let owner = if family.is_empty() { client } else { family };
+        let key = format!("{home}-{PREFERRED}-{kind}-{owner}-{}-{}--{scheme}", value("realm"), value("target")).to_lowercase();
+        let mut fields = vec![
+            ("home_account_id".to_string(), Some(json::string(home))),
+            ("environment".to_string(), Some(json::string(PREFERRED))),
+            ("credential_type".to_string(), Some(json::string(kind))),
+            ("client_id".to_string(), Some(json::string(client))),
+        ];
+        fields.extend(more.iter().map(|(name, value)| (name.to_string(), value.clone().map(Json::Str))));
+        merge(self.section(section), &key, fields);
+    }
+
+    /// `saveAccessToken`: a new access token takes the place of those of the
+    /// same account and client that share a scope with it.
+    fn drop_replaced(&mut self, home: &str, realm: &str, target: &[String]) {
+        let mut wanted: Vec<&str> = target.iter().map(String::as_str).collect();
+        // `containsOnlyOIDCScopes`
+        let lowered: Vec<String> = target.iter().map(|scope| scope.to_lowercase()).collect();
+        if OIDC_SCOPES.iter().filter(|scope| lowered.iter().any(|has| has == *scope)).count() != wanted.len() {
+            wanted.retain(|scope| !OIDC_SCOPES.contains(scope));
+        }
+        let client = self.client_id.clone();
+        let entries = self.section("AccessToken");
+        for (key, entry) in entries.entries().filter_map(|(key, entry)| Some((key, entry.as_object()?.clone()))).collect::<Vec<_>>() {
+            let has = |name: &str| entry.get(name).and_then(Json::as_str).unwrap_or("");
+            if has("client_id") != client || has("home_account_id") != home || !same_cloud(has("environment"), PREFERRED) || has("realm").to_lowercase() != realm.to_lowercase() || has("credential_type") != "AccessToken" {
+                continue;
+            }
+            // `intersectingScopeSets`: the union is smaller than the two.
+            let old = scope_set(has("target").split(' '));
+            let union: std::collections::HashSet<String> = old.iter().map(|scope| scope.to_lowercase()).chain(wanted.iter().map(|scope| scope.to_lowercase())).collect();
+            let new_key = format!("{home}-{PREFERRED}-accesstoken-{client}-{realm}-{}--", target.join(" ")).to_lowercase();
+            // (The one of the same key is written over where it is.)
+            if union.len() < old.len() + wanted.len() && key != new_key {
+                entries.remove(&key);
+            }
+        }
+    }
+}
+
+/// The account a refresh token was traded for is not in the cache.
+#[derive(Debug, PartialEq)]
+pub struct Unknown;
+
+/// Whether a token can go into a header as it is.
+pub fn sendable(secret: &str) -> bool {
+    !secret.is_empty() && secret.bytes().all(|b| (0x21..0x7f).contains(&b))
+}
+
+/// The entries of a section, to change them.
+fn objects<'a>(whole: &'a mut Object, section: &str) -> Vec<(String, &'a mut Object)> {
+    match whole.get_mut(section) {
+        Some(Json::Obj(section)) => section.entries_mut().filter_map(|(key, value)| if let Json::Obj(entry) = value { Some((key.to_string(), entry)) } else { None }).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `mergeUpdates` for one entry: its fields are set where they are, new ones
+/// added at the end, and those that are undefined taken out.
+fn merge(section: &mut Object, key: &str, fields: Vec<(String, Option<Json>)>) {
+    if !matches!(section.get(key), Some(Json::Obj(_))) {
+        section.set(key, Json::Obj(Object::new()));
+    }
+    let Some(Json::Obj(entry)) = section.get_mut(key) else { return };
+    for (name, value) in fields {
+        match value {
+            Some(value) => entry.set(&name, value),
+            None => entry.remove(&name),
+        }
+    }
+}
+
+/// `new ScopeSet(…)`: trimmed, without empty ones, each once.
+fn scope_set<'a>(scopes: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut set: Vec<String> = Vec::new();
+    for scope in scopes.map(json::js_trim).filter(|scope| !scope.is_empty()) {
+        if !set.iter().any(|has| has == scope) {
+            set.push(scope.to_string());
+        }
+    }
+    set
+}
+
+/// A number of seconds in an answer, which may be written as text; 0 for
+/// anything else.
+fn seconds_in(answer: &Object, name: &str) -> f64 {
+    match answer.get(name) {
+        Some(Json::Num(n)) => *n,
+        Some(Json::Str(text)) => crate::graph::parse_int(text).unwrap_or(0.0),
+        _ => 0.0,
+    }
+}
+
+/// When the access token of an answer expires.
+pub fn expiry(answer: &Object, asked_at: u64) -> u64 {
+    (asked_at as f64 + seconds_in(answer, "expires_in")) as u64
+}
+
+/// `extractTokenClaims`, for an answer that has to be dealt with whatever is
+/// in it: `None` where MSAL throws.
+fn payload(secret: &str) -> Option<Object> {
+    let parts: Vec<&str> = secret.split('.').collect();
+    let [_, payload, _] = parts[..] else { return None };
+    match json::parse_any(&String::from_utf8(base64url(payload.trim_end_matches('='))?).ok()?) {
+        Ok(Json::Obj(claims)) => Some(claims),
+        _ => None,
     }
 }
 
@@ -489,6 +970,53 @@ mod tests {
         }
         for key in ["", "01", "a-b-c", "uid.utid-login.windows.net-utid"] {
             assert!(plain_key(key), "{key}");
+        }
+    }
+
+    #[test]
+    fn a_new_account_and_an_old_one() {
+        // {"tid":"T1","oid":"O1","name":"N"} and {"uid":"U","utid":"T"}
+        let answer = |rt: &str| match json::parse(&format!(r#"{{"access_token":"parity-at","refresh_token":"{rt}","expires_in":3600,"id_token":"e30.eyJ0aWQiOiJUMSIsIm9pZCI6Ik8xIiwibmFtZSI6Ik4ifQ.x","client_info":"eyJ1aWQiOiJVIiwidXRpZCI6IlQifQ"}}"#)) {
+            Ok(Json::Obj(answer)) => answer,
+            _ => panic!("the test's own answer"),
+        };
+        let mut cache = Cache::from_text("c", "").unwrap();
+        // Nobody of that name is signed in: nothing is stored on a refresh.
+        assert_eq!(cache.store(&answer("parity-rt-1"), 1000, Some("U.T")), Err(Unknown));
+        assert!(cache.is_empty());
+        cache.store(&answer("parity-rt-1"), 1000, None).unwrap();
+        cache.store(&answer("parity-rt-2"), 1000, Some("U.T")).unwrap();
+        let mut again = cache.again().unwrap();
+        assert_eq!(again.accounts().len(), 1);
+        assert_eq!(again.refresh_token().unwrap(), ("parity-rt-2", "U.T"));
+        assert!(!cache.to_text().contains("parity-rt-1"));
+        again.remove(0);
+        assert_eq!(again.again().unwrap().accounts().len(), 0);
+        assert!(!again.to_text().contains("parity-"));
+    }
+
+    #[test]
+    fn what_is_in_the_file_is_not_written_over_unless_it_is_damaged() {
+        for damaged in ["", " ", "{", "{\"Account\":{", "[]", "null", "{}"] {
+            assert!(matches!(Cache::held_in("c", damaged), Held::Damaged), "{damaged}");
+        }
+        for closed in [r#"{"RefreshToken":[]}"#, r#"{"Account":"x"}"#, &"[".repeat(300)] {
+            assert!(matches!(Cache::held_in("c", closed), Held::Closed(_)), "{closed}");
+        }
+        // An account from before tenant profiles, which `read` does not take.
+        let old = r#"{"Account":{"u.t-login.windows.net-t":{"home_account_id":"u.t"}},"RefreshToken":{"x":{"secret":"parity-rt-old"}},"More":[1]}"#;
+        assert!(Cache::from_text("c", old).is_err());
+        let Held::Cache(cache) = Cache::held_in("c", old) else { panic!("held") };
+        assert_eq!(cache.to_text(), r#"{"Account":{"u.t-login.windows.net-t":{"home_account_id":"u.t"}},"RefreshToken":{"x":{"secret":"parity-rt-old"}},"More":[1],"AccessToken":{},"IdToken":{},"AppMetadata":{}}"#);
+    }
+
+    #[test]
+    fn a_new_file_counts_when_it_is_whole() {
+        let whole = r#"{"RefreshToken":{"x":{"secret":"parity-rt"}}}"#;
+        assert!(holds_sign_in(whole));
+        assert!(holds_sign_in(&format!("{whole}   ")));
+        for other in ["", "   ", &whole[..whole.len() - 1], r#"{"RefreshToken":{}}"#, r#"{"RefreshToken":{"x":{"secret":""}}}"#] {
+            assert!(!holds_sign_in(other), "{other}");
         }
     }
 }

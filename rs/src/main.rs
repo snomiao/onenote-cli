@@ -17,8 +17,10 @@ mod graph;
 mod help;
 mod json;
 mod jsurl;
+mod login;
 mod markdown;
 mod paths;
+mod persist;
 mod read;
 mod refs;
 mod regex;
@@ -240,6 +242,13 @@ fn main() {
     // The JavaScript would make the change a second time. Nothing gets here
     // after one (`js_fallback::attempt` sees to it); this is the last guard.
     if graph::changed() {
+        std::process::exit(101);
+    }
+    // Nor may it go by a token cache that is out of date (login.rs). A
+    // command that cannot go on says so itself (commands.rs); this is for a
+    // panic.
+    if login::unsaved() {
+        eprintln!("Error: {}", login::STOPPED);
         std::process::exit(101);
     }
     js_fallback::run(JS_ENTRY)
