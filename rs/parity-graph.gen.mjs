@@ -799,8 +799,11 @@ const refused = (error, more = {}, status = 400, headers) => ({ status, ...(head
 const enterCode = { json: { user_code: "PARITY123", device_code: "parity-dc-1", verification_uri: "https://login.example/device", expires_in: 900, interval: 1, message: "To sign in, use a web browser to open the page https://login.example/device and enter the code PARITY123 to authenticate." } };
 /**
  * The same without the code apart, so that nothing is copied to the
- * clipboard: a command that ends with an error does not wait for that, and
- * whether it still says "copied" would be a matter of milliseconds.
+ * clipboard. There is one clipboard for all the cases that run side by side,
+ * and on Windows two that write to it at once can block each other: so one
+ * case copies, and the others do not. (Nor could a case that ends with an
+ * error: the command does not wait for the copy then, and whether it still
+ * says "copied" would be a matter of milliseconds.)
  */
 const showCode = { json: { ...enterCode.json, user_code: undefined } };
 const PENDING = refused("authorization_pending");
@@ -874,10 +877,11 @@ signsIn("a client id that joined a family", LIST, [[ALICE_RT, tokensFor("alice",
 signsIn("tokens of somebody who is not signed in", LIST, [[ALICE_RT, tokensFor("bob")]]);
 
 // The service refuses, and the device-code sign-in follows.
-const SIGN_IN_AGAIN = [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, tokensFor("alice", 7)]]];
+const SIGN_IN_AGAIN = [[DEVICE_CODE, showCode], [DEVICE, [PENDING, tokensFor("alice", 7)]]];
 signsIn("refused, then signed in with a code", LIST, SIGN_IN_AGAIN);
+signsIn("refused, then signed in with a code that is copied", LIST, [[DEVICE_CODE, enterCode], SIGN_IN_AGAIN[1]]);
 signsIn("refused, then signed in with a code, for ls Work", ["ls", "Work"], SIGN_IN_AGAIN, { sign: "config,alice-extras,bob" });
-signsIn("refused, and somebody else signs in", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [PENDING, tokensFor("bob")]]]);
+signsIn("refused, and somebody else signs in", LIST, [[DEVICE_CODE, showCode], [DEVICE, [PENDING, tokensFor("bob")]]]);
 signsIn("refused, and the code before a change", ["notebooks", "create", "New one"], SIGN_IN_AGAIN, { on: "notebooks-create" });
 signsIn("refused, and what pages content says first", ["pages", "content", "Work/Meetings/Retro"], SIGN_IN_AGAIN);
 signsIn("refused with a suberror", LIST, [[ALICE_RT, refused("invalid_grant", { suberror: "bad_token" })], ...SIGN_IN_AGAIN]);
@@ -899,7 +903,7 @@ signsIn("the user says no", LIST, [[DEVICE_CODE, showCode], [DEVICE, [PENDING, r
 signsIn("the code runs out", LIST, [[DEVICE_CODE, { json: { ...showCode.json, expires_in: 1, interval: 3 } }], [DEVICE, PENDING]]);
 signsIn("the question for the code is dropped", LIST, [[DEVICE_CODE, showCode], [DEVICE, [PENDING, { drop: true }]]]);
 signsIn("the question for the code has to wait", LIST, [[DEVICE_CODE, showCode], [DEVICE, refused("authorization_pending", { error_codes: [90033] }, 429, { "retry-after": "1" })]]);
-signsIn("the question for the code may wait", LIST, [[DEVICE_CODE, enterCode], [DEVICE, [refused("authorization_pending", {}, 400, { "retry-after": "30" }), tokensFor("alice", 7)]]]);
+signsIn("the question for the code may wait", LIST, [[DEVICE_CODE, showCode], [DEVICE, [refused("authorization_pending", {}, 400, { "retry-after": "30" }), tokensFor("alice", 7)]]]);
 
 // Not refreshed by the binary, which finds that out before it asks anybody.
 const NOT_REFRESHED = "a token cache the binary does not refresh from";

@@ -10176,6 +10176,28 @@
       ]
     },
     {
+      "name": "sign-in: refused, then signed in with a code that is copied",
+      "args": [
+        "notebooks",
+        "list"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/sign-in-refused-then-signed-in-with-a-code-that-is-copied.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice-expired"
+      ],
+      "after": [
+        "cat \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/login-cache.mjs\" <HOME>"
+      ]
+    },
+    {
       "name": "sign-in: refused, then signed in with a code, for ls Work",
       "args": [
         "ls",

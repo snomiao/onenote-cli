@@ -8,7 +8,6 @@
   "POST /login/common/oauth2/v2.0/devicecode": [
     {
       "json": {
-        "user_code": "PARITY123",
         "device_code": "parity-dc-1",
         "verification_uri": "https://login.example/device",
         "expires_in": 900,

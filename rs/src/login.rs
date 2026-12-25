@@ -41,6 +41,9 @@ const DEVICE_CODE: &str = "/common/oauth2/v2.0/devicecode";
 /// The version of @azure/msal-node whose requests these are (bun.lock).
 const MSAL_NODE: &str = "2.16.3";
 
+/// How long the code may take to reach the clipboard.
+const COPYING: Duration = Duration::from_secs(15);
+
 /// `ApiId` of msal-node: what the service is told the program has called.
 const SILENT: &str = "62";
 const DEVICE: &str = "671";
@@ -469,7 +472,9 @@ fn throttle(answer: &Answer) -> Option<Throttle> {
 /// everything else, and says so when it worked, as the TypeScript does. It
 /// is done by the library the TypeScript does it with (clipboardy, in the
 /// package), which knows every system's ways; without it, or without bun,
-/// the code is only shown.
+/// the code is only shown. A clipboard that another program keeps busy
+/// (seen on Windows) does not hold up the command, which would have waited
+/// for ever.
 fn copy(code: String, errors: Errors) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         use std::io::Write;
@@ -481,8 +486,18 @@ fn copy(code: String, errors: Errors) -> std::thread::JoinHandle<()> {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(code.as_bytes());
         }
-        if child.wait().is_ok_and(|status| status.success()) {
-            say(errors, &format!("(Code \"{code}\" copied to clipboard)"));
+        let started = std::time::Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => return say(errors, &format!("(Code \"{code}\" copied to clipboard)")),
+                Ok(None) if started.elapsed() < COPYING => std::thread::sleep(Duration::from_millis(10)),
+                Ok(Some(_)) => return,
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return;
+                }
+            }
         }
     })
 }
