@@ -75,3 +75,4 @@ See [docs/local-search-architecture.md](docs/local-search-architecture.md) for d
 | `AADSTS65001` | Admin consent required for API permissions, or accept consent during login |
 | `Graph API 403: error 10008` | Document library has > 5,000 OneNote items; use `onenote sync` and local search instead |
 | Cache empty | Run `onenote sync` (auto-runs on first search) |
+| `Sync failed for <account>: …` | That account was not synced to the end (exit code 1); the others were. Fix the reason given and run `onenote sync` again |

@@ -5,10 +5,12 @@
 //! The patterns are the TypeScript's, in its order, run by an engine that
 //! matches as JavaScript does (regex.rs).
 //!
-//! `HandBack` comes from what is not reproduced: a link that cannot be
-//! decoded (the TypeScript throws), an address jsurl.rs does not read, a
-//! connection lost while media are downloaded, media on Windows. Media
-//! already written by then are found by the JavaScript and left as they are.
+//! `HandBack` comes from what is not reproduced: an address jsurl.rs does
+//! not read, a connection lost while media are downloaded, media on Windows.
+//! Media already written by then are found by the JavaScript and left as they
+//! are. In a command that writes as it goes (`Session::begin`) none of these
+//! ends the page: the link or the image keeps the address it has, which is
+//! what the TypeScript does with an image that is not to be had.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -89,36 +91,27 @@ struct LinkInfo {
     title: String,
 }
 
-/// `parseOneNoteHref(href)`; `HandBack` where decodeURIComponent throws.
-fn parse_onenote_href(href: &str) -> Result<Option<LinkInfo>, HandBack> {
+/// `parseOneNoteHref(href)`; an error where decodeURIComponent throws.
+fn parse_onenote_href(href: &str) -> Res<Option<LinkInfo>> {
     let Some(rest) = href.get(..8).filter(|start| start.eq_ignore_ascii_case("onenote:")).map(|_| &href[8..]) else { return Ok(None) };
     let (file, fragment) = rest.split_once('#').unwrap_or((rest, ""));
-    let decode = |text: &str| jsurl::decode_uri_component(text).ok_or(HandBack);
+    let decode = |text: &str| jsurl::decode_uri_component(text).ok_or_else(|| Fail::Error("URI error".into()));
     let file = decode(file)?;
     let params: Vec<&str> = fragment.split('&').collect();
     let title = decode(params[0])?;
-    let get = |key: &str| -> Result<String, HandBack> {
+    // (Of all letters that are not ASCII, only the Kelvin sign is small an
+    // ASCII one, and none of the names has a k.)
+    let get = |key: &str| -> String {
         for param in &params {
-            // `x.toLowerCase()`: a letter whose small form is an ASCII one,
-            // or longer, is not told apart here.
-            if param.chars().any(|c| matches!(c, '\u{212a}' | '\u{130}')) {
-                return Err(HandBack);
-            }
             if param.get(..key.len() + 1).is_some_and(|start| start.eq_ignore_ascii_case(&format!("{key}="))) {
-                return Ok(param[key.len() + 1..].to_string());
+                return param[key.len() + 1..].to_string();
             }
         }
-        Ok(String::new())
+        String::new()
     };
-    let id = |key: &str| -> Result<String, HandBack> {
-        let value = get(key)?.replace(['{', '}'], "");
-        if !value.is_ascii() {
-            return Err(HandBack);
-        }
-        Ok(value.to_ascii_lowercase())
-    };
-    let (section_id, page_id) = (id("section-id")?, id("page-id")?);
-    let base_path = get("base-path")?;
+    let id = |key: &str| get(key).replace(['{', '}'], "").to_lowercase();
+    let (section_id, page_id) = (id("section-id"), id("page-id"));
+    let base_path = get("base-path");
     if !crate::refs::is_web_address(&base_path) || file.is_empty() {
         return Ok(None);
     }
@@ -137,17 +130,21 @@ fn onenote_web_url(info: &LinkInfo, base_path: &str) -> Option<String> {
 }
 
 /// `resolveLinkHref(href)`
-fn resolve_link(href: &str, session: &mut Session) -> Result<String, HandBack> {
+fn resolve_link(href: &str, session: &mut Session) -> Res<String> {
+    let begun = session.graph.begun();
+    // What the TypeScript would find out is not known; the link stays as it
+    // would without it.
+    let or_none = |found: Result<Option<String>, HandBack>| if begun { Ok(found.unwrap_or(None)) } else { found };
     if crate::refs::is_web_address(href) {
         return Ok(href.to_string());
     }
     let Some(info) = parse_onenote_href(href)? else { return Ok(href.to_string()) };
     if !info.page_id.is_empty() {
-        if let Some(url) = synced_page(&session.package_root, &info.page_id)?.filter(|url| !url.is_empty()) {
+        if let Some(url) = or_none(synced_page(&session.package_root, &info.page_id))?.filter(|url| !url.is_empty()) {
             return Ok(url);
         }
     }
-    if let Some(base) = current_notebook_base(&info.base_path, session)?.filter(|base| !base.is_empty() && *base != info.base_path) {
+    if let Some(base) = or_none(current_notebook_base(&info.base_path, session))?.filter(|base| !base.is_empty() && *base != info.base_path) {
         if let Some(url) = onenote_web_url(&info, &base) {
             return Ok(url);
         }
@@ -385,6 +382,7 @@ fn cache_resource(url: &str, hint: Option<&str>, assets: &Assets, graph: &Graph,
 /// attachment, what to put in its place. The media are downloaded side by
 /// side, as in the TypeScript, but each only once.
 fn resource_targets(html: &str, assets: &Assets, session: &Session) -> Res<HashMap<String, String>> {
+    let begun = session.graph.begun();
     let mut targets = HashMap::new();
     let mut wanted: Vec<(String, Option<String>)> = Vec::new();
     for tag in re!(r"<(img|object)\b[^>]*>", "gi").all(html) {
@@ -396,11 +394,11 @@ fn resource_targets(html: &str, assets: &Assets, session: &Session) -> Res<HashM
         };
         let Some(url) = url else { continue };
         let kind = kind.filter(|kind| !kind.is_empty());
-        if !is_resource(&url)? {
+        if !is_resource(&url).or_else(|unsure| if begun { Ok(false) } else { Err(unsure) })? {
             targets.insert(url.clone(), url);
         } else if let Some((_, first)) = wanted.iter().find(|(other, _)| *other == url) {
             // Which of the two types names the file is a race there.
-            if *first != kind {
+            if *first != kind && !begun {
                 return Err(Fail::HandBack);
             }
         } else {
@@ -414,10 +412,12 @@ fn resource_targets(html: &str, assets: &Assets, session: &Session) -> Res<HashM
             running.into_iter().map(|thread| thread.join().unwrap_or(Err(Fail::HandBack))).collect()
         });
         for ((url, _), outcome) in group.iter().zip(outcomes) {
-            let target = match outcome? {
-                Cached::At { display, .. } => display,
+            let target = match outcome {
+                Ok(Cached::At { display, .. }) => display,
                 // Caught: the address stays.
-                Cached::Failed(_) => url.clone(),
+                Ok(Cached::Failed(_)) => url.clone(),
+                Err(Fail::HandBack) if begun => url.clone(),
+                Err(fail) => return Err(fail),
             };
             targets.insert(url.clone(), target);
         }
@@ -575,11 +575,6 @@ fn render_table(table: &str) -> String {
 
 /// `renderHtmlForRead(html, options)`: `None` for `downloadAssets: false`.
 pub fn markdown(html: &str, assets: Option<&Assets>, session: &mut Session) -> Res<String> {
-    // Its small form is two characters, and the TypeScript looks for tables
-    // by place in the text made small.
-    if html.contains('\u{130}') {
-        return Err(Fail::HandBack);
-    }
     let targets = match assets {
         Some(assets) => resource_targets(html, assets, session)?,
         None => HashMap::new(),

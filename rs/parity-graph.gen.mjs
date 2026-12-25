@@ -564,11 +564,11 @@ read("read: 403 for the page", ["read", "Work/Meetings/Retro"], { graph: scene("
 read("read: 429, then the page", ["read", "Work/Meetings/Weekly sync"], {
   graph: scene("page-429", [...READS, [`${SITE}/onenote/sections/${MEETINGS.id}/pages${filterPage("Weekly sync")}`, ok({ value: [WEEKLY] })], [contentRoute(WEEKLY), [{ status: 429, headers: { "retry-after": "1" }, body: "" }, content("<p>at last</p>")]]]),
 });
-back("read: a letter that is longer when small", "the TypeScript looks for tables by place in the text made small", ["read", "Work/Meetings/Retro"], {
+read("read: a letter that is longer when small", ["read", "Work/Meetings/Retro"], {
   graph: scene("dotted-i", [...READS, [contentRoute(RETRO), content("<p>\u0130</p><table><tr><td>x</td></tr></table>")]]),
   again: true,
 });
-back("read: a link that cannot be decoded", "decodeURIComponent throws", ["read", "Work/Meetings/Retro"], { graph: scene("bad-link", [...READS, [contentRoute(RETRO), content('<a href="onenote:100%.one#x&base-path=https://h.example/n">x</a>')]]), again: true });
+read("read: a link that cannot be decoded", ["read", "Work/Meetings/Retro"], { graph: scene("bad-link", [...READS, [contentRoute(RETRO), content('<a href="onenote:100%.one#x&base-path=https://h.example/n">x</a>')]]), again: true });
 // Addresses of Doc.aspx with the Graph ids in them.
 const DOC = (query) => `https://${HOST}/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B${guid(0x501)}%7D&file=Meetings.one&${query}`;
 const FILE_ID = `wdsectionfileid=%7B${SECTION_GUID.toUpperCase()}%7D`;
@@ -634,12 +634,89 @@ exports_("export: a section, titles that are no file names", ["Work/Meetings", "
   graph: scene("odd-titles", [...READS, [listing(MEETINGS.id), ok({ value: TITLES })], ...TITLES.map((p, i) => [contentRoute(p), { ...content(`<html><HEAD lang="x"></HEAD><p>${i}</p></html>`), delay: 500 * i }])]),
 });
 exports_("export: a section without pages", ["Work/Q&A 'Ideas' list", "s"], { graph: scene("no-pages", [...READS, [listing(QA.id), ok({ value: [] })]]) });
+// A page that fails: the ones before it are there, those after it are not
+// asked for any more, and the export does not begin again.
+const later = (reply, ms) => ({ ...reply, delay: ms });
+const text = (words) => content(`<html><head><title>x</title></head><body><p>${words}</p></body></html>`);
 exports_("export: a section, one page of which fails", ["Work/Meetings", "s"], {
-  graph: scene("page-fails", [...READS, [listing(MEETINGS.id), ok({ value: [RETRO] })], [contentRoute(RETRO), graphError(500, "x", "no")]]),
-  handback: "what is written by then depends on which request was faster",
-  again: true,
+  graph: scene("page-fails", [...READS, [listing(MEETINGS.id), ok({ value: [RETRO, WEEKLY] })], [contentRoute(RETRO), text("first")], [contentRoute(WEEKLY), later(graphError(500, "x", "no"), 900)]]),
 });
-exports_("export: a notebook", ["Work", "n"], { graph: scene("notebook-export", [...READS, [`${SITE}/onenote/notebooks/${WORK.id}/sections?$select=id,displayName&$top=100`, ok({ value: [] })], [`${SITE}/onenote/notebooks/${WORK.id}/sectionGroups?$select=id,displayName&$top=100`, ok({ value: [] })]]), handback: "notebooks and section groups are not ported" });
+exports_("export: a section, a page of which is dropped", ["Work/Meetings", "s"], {
+  graph: scene("page-dropped", [...READS, [listing(MEETINGS.id), ok({ value: [RETRO, WEEKLY] })], [contentRoute(RETRO), text("first")], [contentRoute(WEEKLY), { drop: true, delay: 900 }]]),
+});
+exports_("export: a section, a page of which is busy at first", ["Work/Meetings", "s"], {
+  graph: scene("page-busy", [...READS, [listing(MEETINGS.id), ok({ value: [WEEKLY] })], [contentRoute(WEEKLY), [{ status: 429, headers: { "retry-after": "1" }, body: "" }, text("then")]]]),
+});
+exports_("export: a section that is not listed", ["Work/Meetings", "s"], { graph: scene("section-not-listed", [...READS, [listing(MEETINGS.id), graphError(403, "x", "no")]]) });
+exports_("export: a section, an image of which is dropped", ["Work/Meetings", "s"], {
+  graph: scene("image-dropped", [...READS, [listing(MEETINGS.id), ok({ value: [PLAN] })], [contentRoute(PLAN), text(`<img src="${RES(0x711)}"> <img src="${RES(0x701)}">`)], [resourceRoute(0x711), { drop: true }]]),
+});
+exports_("export: a section, a file where its directory should be", ["Work/Meetings", "s"], { files: { s: "a file" }, graph: scene("file-in-the-way", [...READS, [listing(MEETINGS.id), ok({ value: [WEEKLY] })]]) });
+exports_("export: a page with a link that cannot be decoded", ["Work/Meetings", "s"], {
+  graph: scene("export-bad-link", [...READS, [listing(MEETINGS.id), ok({ value: [WEEKLY] })], [contentRoute(WEEKLY), text('<a href="onenote:100%.one#x&base-path=https://h.example/n">x</a>')]]),
+});
+
+const inside = (kind, id, what) => `${SITE}/onenote/${kind}/${id}/${what}?$select=id,displayName&$top=100`;
+const named = (n, displayName) => ({ id: `1-${guid(n)}`, displayName });
+const [INNER, DEEPER, SAME] = [named(0x2b1, "Old stuff"), named(0x2b2, "2019: a/b"), named(0x2b3, "meetings")];
+const [IN_GROUP, NAMELESS] = [named(0x211, "Notes"), { id: `1-${guid(0x212)}`, displayName: null }];
+const NOTEBOOK = [
+  ...READS,
+  [inside("notebooks", WORK.id, "sections"), [ok({ value: [MEETINGS, QA].map(({ id, displayName }) => ({ id, displayName })), "@odata.nextLink": `https://graph.microsoft.com/v1.0${inside("notebooks", WORK.id, "sections")}&$skip=2` })]],
+  [`${inside("notebooks", WORK.id, "sections")}&$skip=2`, ok({ value: [NAMELESS] })],
+  // A group of the same name as a section, but for its case.
+  [inside("notebooks", WORK.id, "sectionGroups"), ok({ value: [SAME, INNER] })],
+  [inside("sectionGroups", SAME.id, "sections"), ok({ value: [] })],
+  [inside("sectionGroups", SAME.id, "sectionGroups"), ok({})],
+  [inside("sectionGroups", INNER.id, "sections"), ok({ value: [IN_GROUP] })],
+  [inside("sectionGroups", INNER.id, "sectionGroups"), ok({ value: [DEEPER] })],
+  [inside("sectionGroups", DEEPER.id, "sections"), ok({ value: [IN_GROUP] })],
+  [inside("sectionGroups", DEEPER.id, "sectionGroups"), ok({ value: [] })],
+  [listing(MEETINGS.id), ok({ value: [WEEKLY, RETRO] })],
+  // One after the other: the TypeScript writes them as they come.
+  [contentRoute(RETRO), later(content(RICH), 700)],
+  [listing(QA.id), ok({ value: [] })],
+  [listing(NAMELESS.id), ok({ value: [WEEKLY] })],
+  [listing(IN_GROUP.id), ok({ value: [PLAN] })],
+];
+exports_("export: a notebook", ["Work", "n"], { graph: scene("notebook-export", NOTEBOOK) });
+exports_("export: a notebook as HTML, its media in one directory", ["Work", "n", "--format", "html", "--assets-dir", "media"], { graph: "notebook-export" });
+exports_("export: a notebook, and [date]", ["Work", "[date]"], { graph: "notebook-export", shows: [], normalize: [["\\d{4}-\\d\\d-\\d\\d(?=[/\\n])", "<TODAY>"]] });
+exports_("export: a notebook by its address", [`${DOCS}/Notebooks/Work`, "n"], { graph: "notebook-export" });
+exports_("export: a notebook, a page of which fails", ["Work", "n"], { graph: scene("notebook-page-fails", [...NOTEBOOK, [contentRoute(PLAN), graphError(500, "x", "no")]]) });
+exports_("export: a notebook, a group of which is not listed", ["Work", "n"], { graph: scene("group-not-listed", [...NOTEBOOK, [inside("sectionGroups", INNER.id, "sections"), graphError(404, "x", "gone")]]) });
+exports_("export: a notebook that is not listed", ["Work", "n"], { graph: scene("notebook-not-listed", [...NOTEBOOK, [inside("notebooks", WORK.id, "sections"), graphError(403, "x", "not yours")]]) });
+exports_("export: no such notebook", ["Nope", "n"]);
+exports_("export: an empty notebook", ["Work", "n"], { graph: scene("notebook-empty", [...READS, [inside("notebooks", WORK.id, "sections"), ok({ value: [] })], [inside("notebooks", WORK.id, "sectionGroups"), ok({ value: [] })]]) });
+
+// A library with more than Graph lists: from its folder in OneDrive.
+const TOO_MANY = graphError(403, "x", "The number of maximum sections is exceeded. One or more of the document libraries on the user or group's OneDrive contains more than 5,000 OneNote items (notebooks, sections, section groups).");
+const folder = (steps) => `/me/drive/root:/${steps.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,file,folder,webUrl&$top=200`;
+const oneFile = (name, id) => ({ name, file: {}, webUrl: `https://${HOST}/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B${id.toUpperCase()}%7D&file=${encodeURIComponent(name)}` });
+const byGuid = (id) => `/me/onenote/sections/0-${id}/pages?$select=id,title,links&$top=100`;
+const mine = (n) => `/me/onenote/pages/${n.id}/content`;
+const LARGE = [
+  ...NOTEBOOK,
+  [inside("notebooks", WORK.id, "sections"), TOO_MANY],
+  [inside("notebooks", WORK.id, "sectionGroups"), TOO_MANY],
+  [
+    folder("Notebooks/Work"),
+    ok({
+      value: [
+        oneFile("Meetings.one", SECTION_GUID), { name: "Open Notebook.onetoc2", file: {} }, { name: "OneNote_RecycleBin", folder: {} }, { name: "deletePending", folder: {} },
+        { name: "no address.one", file: {} }, oneFile("Ideen \u{1f600}.ONE", OTHER_SECTION_GUID), { name: "R&D (old)", folder: { childCount: 1 } }, { name: "MEETINGS", folder: {} },
+      ],
+    }),
+  ],
+  [folder("Notebooks/Work/R&D (old)"), ok({ value: [oneFile("a.one", SECTION_GUID)] })],
+  [folder("Notebooks/Work/MEETINGS"), ok({ value: [] })],
+  [byGuid(SECTION_GUID), ok({ value: [WEEKLY] })],
+  [byGuid(OTHER_SECTION_GUID), ok({ value: [] })],
+  [mine(WEEKLY), text("by GUID")],
+];
+exports_("export: a notebook in a library that is too large to list", ["Work", "n"], { graph: scene("too-large", LARGE) });
+exports_("export: a notebook in such a library, whose folder is not known", ["Work", "n"], { graph: scene("too-large-no-folder", [...LARGE, [`${SITE}/onenote/notebooks/${WORK.id}`, graphError(500, "x", "no")]]) });
+exports_("export: a notebook in such a library, a folder of which fails", ["Work", "n"], { graph: scene("too-large-fails", [...LARGE, [folder("Notebooks/Work/R&D (old)"), graphError(500, "x", "no")]]) });
 exports_("export: no such page", ["Work/Meetings/Nope", "x.md"]);
 exports_("export: an address of nothing", ["https://h.example/x", "x.md"]);
 exports_("export: [date] in the path", ["Work/Meetings/Retro", "[DATE]/x.md"], { normalize: [["\\d{4}-\\d\\d-\\d\\d(?=/)", "<TODAY>"]] });

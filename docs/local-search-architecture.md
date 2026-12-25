@@ -19,8 +19,9 @@ The Graph Search API (`/search/query`) only returns section-level (.one file) re
 ```
 .onenote/
   cache/
-    {Notebook Name}/
-      {Section Name}.json    # Extracted pages with text
+    {account}/
+      {Notebook Name}/
+        {Section Name}.json    # Extracted pages with text
 ```
 
 Each `.json` file contains:

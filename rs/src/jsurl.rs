@@ -152,6 +152,73 @@ pub fn parse(input: &str) -> Parsed {
     Parsed::Url(Url { scheme, host: host.to_ascii_lowercase(), port, path, query: query.map(|query| encode(query, in_query_set)) })
 }
 
+/// `new URL(input).pathname`, for any address; `None` where `new URL` throws.
+///
+/// Not looked for is an IPv4 address or a Punycode label that the parser would
+/// refuse, and, for a scheme that is not the web's, any mistake in the host:
+/// the path is taken there.
+pub fn pathname(input: &str) -> Option<String> {
+    let text: String = input.trim_matches(|c: char| c <= ' ').chars().filter(|c| !matches!(c, '\t' | '\n' | '\r')).collect();
+    let (scheme, rest) = text.split_once(':')?;
+    let scheme = scheme.to_ascii_lowercase();
+    if !scheme.starts_with(|c: char| c.is_ascii_alphabetic()) || !scheme.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.')) {
+        return None;
+    }
+    // The schemes of the web take a backslash for a slash, and any number of
+    // them in front of the host.
+    let web = matches!(scheme.as_str(), "http" | "https" | "ws" | "wss" | "ftp");
+    let rest = rest.split(['?', '#']).next().unwrap_or("");
+    let rest = if web { rest.replace('\\', "/") } else { rest.to_string() };
+    let path = match rest.strip_prefix("//") {
+        _ if web => {
+            let rest = rest.trim_start_matches('/');
+            let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+            if !is_authority(authority) {
+                return None;
+            }
+            if path.is_empty() { "/" } else { path }
+        }
+        Some(rest) => &rest[rest.find('/').unwrap_or(rest.len())..],
+        None if rest.starts_with('/') => &rest,
+        // No path of segments: `onenote:https://...`.
+        None => return Some(encode(&rest, |c| (c as u32) < 0x20 || (c as u32) > 0x7e)),
+    };
+    let mut segments: Vec<&str> = Vec::new();
+    let mut parts = path.split('/').skip(1).peekable();
+    while let Some(segment) = parts.next() {
+        if !dot_segment(segment) {
+            segments.push(segment);
+            continue;
+        }
+        if segment.to_ascii_lowercase().replace("%2e", ".") == ".." {
+            segments.pop();
+        }
+        if parts.peek().is_none() {
+            segments.push("");
+        }
+    }
+    Some(segments.iter().map(|segment| format!("/{}", encode(segment, |c| c == '^' || in_path_set(c)))).collect())
+}
+
+/// Whether `new URL` takes this between the slashes: credentials, a host and
+/// a port.
+fn is_authority(authority: &str) -> bool {
+    let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+    let (host, port) = match host.rsplit_once(':') {
+        Some((host, port)) if !port.contains(']') => (host, port),
+        _ => (host, ""),
+    };
+    let digits = port.trim_start_matches('0');
+    if !port.bytes().all(|b| b.is_ascii_digit()) || !(digits.is_empty() || digits.parse::<u16>().is_ok()) {
+        return false;
+    }
+    if let Some(address) = host.strip_prefix('[') {
+        return address.strip_suffix(']').is_some_and(|address| address.parse::<std::net::Ipv6Addr>().is_ok());
+    }
+    let refused = |c: char| c <= ' ' || matches!(c, '#' | '%' | '/' | ':' | '<' | '>' | '?' | '@' | '[' | '\\' | ']' | '^' | '|' | '\x7f');
+    decode_uri_component(host).is_some_and(|host| !host.is_empty() && !host.contains(refused))
+}
+
 /// `decodeURIComponent(text)`; `None` where it throws a URIError.
 pub fn decode_uri_component(text: &str) -> Option<String> {
     if !text.contains('%') {
@@ -215,6 +282,78 @@ mod tests {
         }
         assert_eq!(parse("https:///x"), Parsed::Invalid);
         assert_eq!(parse("https://h:65536/"), Parsed::Invalid);
+    }
+
+    #[test]
+    fn a_path_is_had_from_any_address() {
+        for (address, path) in [
+            ("https://h.example/Documents/C^2", "/Documents/C%5E2"),
+            ("https://h.example/Documents/a#b", "/Documents/a"),
+            ("https:\\\\h.example\\Documents\\a b?c", "/Documents/a%20b"),
+            (" https://h.example/Docu\nments/a ", "/Documents/a"),
+            ("https://h.example/x/../Documents/./a/%2E", "/Documents/a/"),
+            ("https://h\u{e9}.example/a", "/a"),
+            ("https://h_a.example/a", "/a"),
+            ("https://u:p@h.example:8443/a", "/a"),
+            ("https://[::1]:80/a", "/a"),
+            ("https://h.example", "/"),
+            ("onenote:https://h.example/Documents/a", "https://h.example/Documents/a"),
+            ("onenote://h.example/Documents/a", "/Documents/a"),
+        ] {
+            assert_eq!(pathname(address).as_deref(), Some(path), "{address}");
+        }
+        for address in ["", "Documents/a", "/Documents/a", "1a:b", "https://", "https://a b/c", "https://a|b/c", "https://a%zz/c", "https://h:x/a", "https://h:65536/a", "https://[1]/a"] {
+            assert_eq!(pathname(address), None, "{address}");
+        }
+    }
+
+    /// Twenty thousand made-up web addresses, held against the bun at hand.
+    #[test]
+    fn a_path_is_the_runtimes() {
+        const START: [&str; 14] = ["https://h.example", "https://h_x.example", "HTTPS:h", "http:\\\\h", "https:///h", "https://h\u{e9}.example", "https://u:p@h:8443", "https://a b", "https://h:65536", "https://h:00443", "https://h%41", " \n https://h", "https:", ""];
+        const PART: [&str; 24] = ["/", "/", "/", "\\", "Documents", "Note books", "C^2", ".", "..", "%2e", "%2E.", "#", "?", "\t", "\n", " ", "\u{e9}", "\u{1f600}", "%20", "%zz", "{x}|`\"<>'", ":", "@", "\u{7f}"];
+        let mut state = 20261225u64;
+        let mut below = |n: usize| {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) as usize % n
+        };
+        let asked: Vec<String> = (0..20_000)
+            .map(|_| {
+                let mut address = START[below(START.len())].to_string();
+                if below(8) > 0 {
+                    address.push('/');
+                }
+                (0..below(9)).for_each(|_| address.push_str(PART[below(PART.len())]));
+                address
+            })
+            .collect();
+        let dir = std::env::temp_dir().join(format!("onenote-url-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // NUL is in none of them, and a path never begins with "!".
+        std::fs::write(dir.join("asked"), asked.join("\0")).unwrap();
+        let script = r#"const fs = require("node:fs"); const path = (a) => { try { return new URL(a).pathname; } catch { return "!"; } }; fs.writeFileSync("answers", fs.readFileSync("asked", "utf8").split("\0").map(path).join("\0"));"#;
+        let status = std::process::Command::new("bun")
+            .args(["-e", script])
+            .current_dir(&dir)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("HOME", &dir)
+            .envs(std::env::var_os("SystemRoot").map(|root| ("SystemRoot", root)))
+            .status()
+            .expect("bun, to compare with the runtime");
+        assert!(status.success(), "{status}");
+        let answers = std::fs::read_to_string(dir.join("answers")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let answers: Vec<&str> = answers.split('\0').collect();
+        assert_eq!(answers.len(), asked.len());
+        let wrong: Vec<String> = asked
+            .iter()
+            .zip(answers)
+            .map(|(address, theirs)| (address, theirs, pathname(address).unwrap_or("!".into())))
+            .filter(|(_, theirs, ours)| theirs != ours)
+            .map(|(address, theirs, ours)| format!("{address:?}: {theirs:?}, here {ours:?}"))
+            .collect();
+        assert!(wrong.is_empty(), "{} of them:\n{}", wrong.len(), wrong[..wrong.len().min(20)].join("\n"));
     }
 
     #[test]

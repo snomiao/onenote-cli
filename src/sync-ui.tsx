@@ -84,6 +84,8 @@ function SyncUI({ events }: { events: AsyncIterable<SyncEvent> }) {
           }
         });
       }
+      // Let the last events reach the screen: exit() draws no more.
+      await new Promise((r) => setTimeout(r, 100));
       exit();
     })();
   }, []);

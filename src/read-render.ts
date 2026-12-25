@@ -361,7 +361,7 @@ function maskNestedTables(html: string): { masked: string; slots: string[] } {
   let out = "";
   let i = 0;
   while (i < html.length) {
-    const start = html.toLowerCase().indexOf("<table", i);
+    const start = tableFrom(html, i);
     if (start === -1) { out += html.slice(i); break; }
     out += html.slice(i, start);
     let depth = 0;
@@ -387,6 +387,13 @@ function maskNestedTables(html: string): { masked: string; slots: string[] } {
     i = j;
   }
   return { masked: out, slots };
+}
+
+/** Where the next table starts. (Not looked up in `html.toLowerCase()`: a
+ *  capital İ is longer in there, and every place after it is off.) */
+function tableFrom(html: string, from: number): number {
+  const at = html.slice(from).search(/<table/i);
+  return at === -1 ? -1 : from + at;
 }
 
 function parseRowCells(rowHtml: string): string[] {
@@ -433,7 +440,7 @@ function replaceTopLevelTables(html: string): string {
   let out = "";
   let i = 0;
   while (i < html.length) {
-    const start = html.toLowerCase().indexOf("<table", i);
+    const start = tableFrom(html, i);
     if (start === -1) {
       out += html.slice(i);
       break;

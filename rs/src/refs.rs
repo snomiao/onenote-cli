@@ -63,6 +63,12 @@ impl Session {
         Ok(Session { graph: Graph::new(patient)?, cache_file: package_root.join(".onenote").join("notebooks.json"), pending: None, package_root: package_root.to_path_buf(), bases: HashMap::new() })
     }
 
+    /// Where the package is.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    pub fn package_root(&self) -> &Path {
+        &self.package_root
+    }
+
     /// Writes what the command would have written by now. `HandBack` if it
     /// cannot: the TypeScript would have failed with an error of the file
     /// system, which is left to it.
@@ -72,6 +78,19 @@ impl Session {
             std::fs::create_dir_all(dir).map_err(|_| HandBack)?;
             std::fs::write(&self.cache_file, content).map_err(|_| HandBack)?;
         }
+        Ok(())
+    }
+
+    /// The command is about to print and to write as it goes: from here on
+    /// nothing is handed back, and what goes wrong is an error.
+    pub fn begin(&mut self, console: &mut crate::console::Console) -> Result<(), HandBack> {
+        if !self.graph.patient() {
+            return Err(HandBack);
+        }
+        self.finish()?;
+        crate::js_fallback::commit();
+        self.graph.begin();
+        console.live();
         Ok(())
     }
 
