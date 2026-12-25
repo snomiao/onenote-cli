@@ -274,15 +274,20 @@ await test("a command that waits long for another's refresh says so", async () =
   same("requests for a token", state.logins, ["refresh_token"]);
 });
 
-/** What a command leaves that is killed when the new file is filled. */
-function killed(at, { secret = "parity-rt-2", cut = 0, older = false } = {}) {
+/** What a command leaves that is killed when the new file is filled:
+ * alice's tokens, which came `age` seconds ago. */
+function killed(at, { secret = "parity-rt-2", cut = 0, age = 50 } = {}) {
   const cache = at.read();
   Object.values(cache.RefreshToken)[0].secret = secret;
+  Object.values(cache.AccessToken)[0].cached_at = `${Math.round(Date.now() / 1000) - age}`;
   const text = JSON.stringify(cache);
   fs.writeFileSync(`${at.cache}.new`, text.slice(0, text.length - cut) + " ".repeat(500));
-  const when = Date.now() / 1000 - (older ? 100 : 0);
-  fs.utimesSync(at.cache, Date.now() / 1000 - 50, Date.now() / 1000 - 50);
-  fs.utimesSync(`${at.cache}.new`, when, when);
+}
+/** Changes the cache, as another program does. */
+function change(at, how) {
+  const cache = at.read();
+  how(cache);
+  fs.writeFileSync(at.cache, JSON.stringify(cache));
 }
 await test("a new refresh token that a killed command left in the new file is used", async () => {
   const at = setUp({ n: 2, good: "parity-rt-2" });
@@ -292,14 +297,67 @@ await test("a new refresh token that a killed command left in the new file is us
   same("the refresh token kept", secrets(at.read()), ["parity-rt-3"]);
   same("left behind", leftovers(at), []);
 });
-for (const [what, how] of [["cut off", { cut: 5 }], ["older than the cache", { older: true }]]) {
+const HOUR_AGO = `${Math.round(Date.now() / 1000) - 3600}`;
+for (const [what, how] of [["cut off", { cut: 5 }], ["older than the cache", { age: 7200 }]]) {
   await test(`a new file that is ${what} is not used`, async () => {
     const at = setUp();
     killed(at, how);
+    change(at, (cache) => (Object.values(cache.AccessToken)[0].cached_at = HOUR_AGO));
     ended(await run(at));
     same("the refresh token kept", secrets(at.read()), ["parity-rt-2"]);
     same("left behind", leftovers(at), []);
   });
+}
+await test("a new file is used for its own account when somebody else has signed in since", async () => {
+  const at = setUp({ n: 2, good: "parity-rt-2" });
+  killed(at);
+  bobJoins(() => at, () => {})();
+  ended(await run(at));
+  same("requests for a token", state.logins, ["refresh_token"]);
+  same("the refresh tokens kept", secrets(at.read()), ["parity-rt-3", "parity-rt-bob"]);
+  same("left behind", leftovers(at), []);
+});
+await test("a new file does not bring back who has signed out since", async () => {
+  const at = setUp({ sign: "config,alice-expired,bob" });
+  killed(at);
+  // As the TypeScript's `auth logout alice@contoso.example` leaves it.
+  change(at, (cache) => {
+    for (const section of ["Account", "AccessToken", "RefreshToken", "IdToken"]) for (const key of Object.keys(cache[section])) if (key.startsWith("aaaaaaaa-")) delete cache[section][key];
+  });
+  ended(await run(at, [binary, "auth", "logout", "carol@contoso.example"]));
+  same("the refresh tokens kept", secrets(at.read()), ["parity-rt-bob"]);
+  same("left behind", leftovers(at), []);
+});
+await test("a new file replaces a cache that is damaged", async () => {
+  const at = setUp({ n: 2, good: "parity-rt-2" });
+  killed(at);
+  fs.writeFileSync(at.cache, fs.readFileSync(at.cache, "utf8").slice(0, 300));
+  ended(await run(at));
+  same("the refresh token kept", secrets(at.read()), ["parity-rt-3"]);
+  same("left behind", leftovers(at), []);
+});
+for (const [what, clear] of [["without a cache", (at) => fs.unlinkSync(at.cache)], ["with nobody in the cache", (at) => fs.writeFileSync(at.cache, '{"Account":{},"IdToken":{},"AccessToken":{},"RefreshToken":{},"AppMetadata":{}}')]]) {
+  for (const words of [["auth", "logout"], ["auth", "logout", "alice@contoso.example"], ["notebooks", "list"]]) {
+    await test(`${words.slice(0, 3).join(" ")} removes a new file that was left, ${what}`, async () => {
+      const at = setUp();
+      killed(at);
+      clear(at);
+      const result = await run(at, [binary, ...words]);
+      ended(result);
+      if (!/Already logged out|not found|HANDED BACK/.test(result.output)) throw new Error(result.output);
+      same("left behind", leftovers(at), []);
+      same("requests for a token", state.logins, []);
+    });
+  }
+  for (const words of [["auth", "logout"], ["auth", "logout", "--all"]]) {
+    await test(`so does the TypeScript's ${words.join(" ")}, ${what}`, async () => {
+      const at = setUp();
+      killed(at);
+      clear(at);
+      ended(await typescript(at)(...words));
+      same("left behind", leftovers(at), []);
+    });
+  }
 }
 for (const cache of ["with the cache", "without a cache"]) {
   await test(`auth logout --all removes a new file that was left, ${cache}`, async () => {
@@ -337,20 +395,26 @@ await test("a sign-in with a code is used although it cannot be saved", async ()
   same("Graph's answers", state.graph, [true]);
 });
 
-await test("ONENOTE_LOGIN_BASE from a .env file counts only in a parity run", async () => {
-  // Only the address is asked for: nothing is sent.
-  const at = setUp();
-  fs.writeFileSync(path.join(at.home, ".env"), `ONENOTE_LOGIN_BASE=http://127.0.0.1:${port}/login\n`);
-  const script = path.join(at.home, "ask.ts");
-  fs.writeFileSync(script, `import { loginBase } from ${JSON.stringify(path.join(HERE, "..", "..", "src", "login-base.ts"))};\nconsole.log(loginBase());\n`);
-  const asked = (home) => {
-    const env = { ...environment(at), HOME: home, USERPROFILE: home };
-    delete env.ONENOTE_LOGIN_BASE;
-    return spawnSync("bun", [script], { cwd: at.home, env, encoding: "utf8" }).stdout.trim();
-  };
-  same("in a parity run", asked(at.home), `http://127.0.0.1:${port}/login`);
-  same("elsewhere", asked(os.tmpdir()), "https://login.microsoftonline.com");
-});
+for (const [name, file, call, stand, real] of [
+  ["ONENOTE_LOGIN_BASE", "login-base.ts", "loginBase", "/login", "https://login.microsoftonline.com"],
+  ["ONENOTE_GRAPH_BASE", "graph-base.ts", "graphBase", "/v1.0", "https://graph.microsoft.com/v1.0"],
+]) {
+  await test(`${name} from a .env file counts only in a parity run`, async () => {
+    // Only the address is asked for: nothing is sent. (That the binary goes
+    // by the home directory too is a unit test: rs/src/auth.rs.)
+    const at = setUp();
+    fs.writeFileSync(path.join(at.home, ".env"), `${name}=http://127.0.0.1:${port}${stand}\n`);
+    const script = path.join(at.home, "ask.ts");
+    fs.writeFileSync(script, `import { ${call} } from ${JSON.stringify(path.join(HERE, "..", "..", "src", file))};\nconsole.log(${call}());\n`);
+    const asked = (home) => {
+      const env = { ...environment(at), HOME: home, USERPROFILE: home };
+      delete env[name];
+      return spawnSync("bun", [script], { cwd: at.home, env, encoding: "utf8" }).stdout.trim();
+    };
+    same("in a parity run", asked(at.home), `http://127.0.0.1:${port}${stand}`);
+    same("elsewhere", asked(os.tmpdir()), real);
+  });
+}
 
 await test("a cache that is removed during the refresh stays away", async () => {
   const at = setUp({ before: () => fs.unlinkSync(at.cache) });
@@ -369,6 +433,49 @@ await test("a save that fails is said, and the command goes on without asking ag
   same("the cache is as it was", fs.readFileSync(at.cache, "utf8") === before, true);
   same("requests for a token", state.logins, ["refresh_token"]);
 }, windows && "an open file cannot be removed there");
+
+await test("a cache that can be written but not replaced is written into", async () => {
+  // The directory is closed while the service answers.
+  const at = setUp({ before: () => fs.chmodSync(path.dirname(at.cache), 0o555) });
+  fs.writeFileSync(path.join(path.dirname(at.cache), ".keep"), "");
+  const result = await run(at);
+  fs.chmodSync(path.dirname(at.cache), 0o755);
+  ended(result);
+  if (/could not be saved|HANDED BACK/.test(result.output)) throw new Error(result.output);
+  same("the refresh token kept", secrets(at.read()), [state.good]);
+  // It could not be removed, but there is nothing in it.
+  same("left behind", leftovers(at).map((name) => fs.readFileSync(path.join(path.dirname(at.cache), name), "utf8")), [""]);
+  // Nor is it in the way of the next refresh.
+  change(at, (cache) => Object.values(cache.AccessToken).forEach((token) => (token.expires_on = "1700000000")));
+  state.before = undefined;
+  ended(await run(at));
+  same("the refresh token kept", secrets(at.read()), [state.good]);
+  same("left behind", leftovers(at), []);
+}, windows ? "a mode does not keep files out there" : process.getuid?.() === 0 && "root may write everything");
+
+// A single file of the host's in a container is such a mount. Only where a
+// machine of its own runs this: it takes root.
+await test("a cache that is a mount of its own is written into", async () => {
+  const at = setUp();
+  const outside = path.join(at.home, "outside.json");
+  fs.copyFileSync(at.cache, outside);
+  const root = (...words) => {
+    const { status, stderr } = spawnSync("sudo", ["-n", ...words], { encoding: "utf8" });
+    if (status !== 0) throw new Error(`${words[0]}: ${stderr}`);
+  };
+  root("mount", "--bind", outside, at.cache);
+  try {
+    ended(await run(at));
+    const result = await run(at, [binary, "auth", "logout"]);
+    ended(result);
+    if (!result.output.startsWith("Logged out alice@contoso.example.")) throw new Error(result.output);
+  } finally {
+    root("umount", at.cache);
+  }
+  same("requests for a token", state.logins, ["refresh_token"]);
+  same("the refresh tokens in the mounted file", secrets(JSON.parse(fs.readFileSync(outside, "utf8"))), []);
+  same("left behind", leftovers(at), []);
+}, !(process.platform === "linux" && process.env.GITHUB_ACTIONS === "true") && "only in CI, on Linux");
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   await test(`${signal} between the answer and the file waits until the token is saved`, async () => {

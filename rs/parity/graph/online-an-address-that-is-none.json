@@ -1,0 +1,37 @@
+{
+  "extends": "contoso",
+  "POST /v1.0/search/query": [
+    {
+      "json": {
+        "value": [
+          {
+            "searchTerms": [
+              "plan"
+            ],
+            "hitsContainers": [
+              {
+                "hits": [
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "x",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "Documents/a/b.one",
+                        "title": "Meetings"
+                      }
+                    }
+                  }
+                ],
+                "total": 1,
+                "moreResultsAvailable": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

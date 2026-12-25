@@ -1,0 +1,9 @@
+#!/bin/sh
+# In the place of the system's xdg-open (and macOS's open) in the parity runs,
+# so that no browser is ever opened: writes down what it was asked to open. It
+# prints on both streams and fails, for a case to compare what becomes of that.
+mkdir -p "$HOME/opened"
+printf '%s\n' "$#" "$@" >> "$HOME/opened/log"
+echo "the opener's output"
+echo "the opener's complaint" >&2
+exit 3

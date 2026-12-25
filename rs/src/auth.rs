@@ -70,6 +70,20 @@ pub fn home() -> Result<PathBuf, HandBack> {
     std::env::var_os(name).filter(|home| !home.is_empty()).map(PathBuf::from).ok_or(HandBack)
 }
 
+/// `inTestHome()` in src/test-home.ts: whether the home directory is a parity
+/// run's. Only there do ONENOTE_GRAPH_BASE and ONENOTE_LOGIN_BASE count: a
+/// variable can come from a `.env` file in a directory somebody else has
+/// filled (the JavaScript's runtime loads it), and a token must not go where
+/// that says.
+pub fn in_test_home() -> Result<bool, HandBack> {
+    Ok(test_home(&home()?.to_string_lossy()))
+}
+
+/// `/(^|[\\/])rustify-parity-/.test(home)`
+fn test_home(home: &str) -> bool {
+    home.split(['/', '\\']).any(|part| part.starts_with("rustify-parity-"))
+}
+
 fn env(name: &str) -> Result<Option<String>, HandBack> {
     match std::env::var(name) {
         Ok(value) => Ok(Some(value)),
@@ -233,6 +247,7 @@ pub enum Found {
 }
 
 /// What MSAL keeps in memory of the cache file, for the parts read here.
+#[derive(Clone)]
 pub struct Cache {
     client_id: String,
     accounts: Vec<Account>,
@@ -244,6 +259,7 @@ pub struct Cache {
     whole: Object,
 }
 
+#[derive(Clone)]
 struct RefreshToken {
     home_account_id: String,
     environment: String,
@@ -251,6 +267,7 @@ struct RefreshToken {
     secret: String,
 }
 
+#[derive(Clone)]
 struct AccessToken {
     home_account_id: String,
     environment: String,
@@ -302,6 +319,19 @@ fn base64url(text: &str) -> Option<Vec<u8>> {
         out.extend_from_slice(&bytes[1..chunk.len()]);
     }
     Some(out)
+}
+
+/// Without padding.
+pub fn to_base64url(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let whole = chunk.iter().fold(0u32, |whole, byte| whole << 8 | u32::from(*byte)) << (8 * (3 - chunk.len()));
+        for i in 0..=chunk.len() {
+            out.push(LETTERS[(whole >> (18 - 6 * i) & 63) as usize] as char);
+        }
+    }
+    out
 }
 
 /// `extractTokenClaims`: the JSON in the middle of `header.payload.signature`.
@@ -359,12 +389,62 @@ fn credential_key(home: &str, environment: &str, credential_type: &str, client: 
     lower(&format!("{home}-{environment}-{credential_type}-{client}-{realm}-{target}--"))
 }
 
-/// Whether this is a whole cache file with a refresh token in it.
-pub fn holds_sign_in(text: &str) -> bool {
-    let Ok(Json::Obj(cache)) = json::parse_any(text) else { return false };
-    let Some(Json::Obj(tokens)) = cache.get("RefreshToken") else { return false };
-    let mut secrets = tokens.entries().filter_map(|(_, entry)| entry.as_object()?.get("secret")?.as_str());
-    secrets.any(|secret| !secret.is_empty())
+/// The cache with what a killed command had written for it (`left`, the new
+/// file beside it), or `None` when nothing in there is worth keeping.
+///
+/// The cache may have been written since, so only the tokens of an account
+/// that is still in it are taken over, and only if it has older ones: MSAL
+/// notes when an access token came, and the refresh token came with it. An
+/// account that is not in the cache was signed out, or never got there; it
+/// does not come back. A cache that is damaged is replaced as a whole.
+pub fn recovered(cache: &str, left: &str) -> Option<String> {
+    let Ok(Json::Obj(left)) = json::parse_any(left) else { return None };
+    let tokens = |of: &Object| -> Vec<(String, Object)> {
+        match of.get("RefreshToken") {
+            Some(Json::Obj(tokens)) => tokens.entries().filter_map(|(key, entry)| Some((key, entry.as_object()?.clone()))).collect(),
+            _ => Vec::new(),
+        }
+    };
+    let field = |entry: &Object, name: &str| entry.get(name).and_then(Json::as_str).unwrap_or("").to_string();
+    let new = tokens(&left);
+    if !new.iter().any(|(_, entry)| !field(entry, "secret").is_empty()) {
+        return None;
+    }
+    let mut cache = match json::parse_any(cache) {
+        Ok(Json::Obj(cache)) if !cache.is_empty() => cache,
+        Err(json::ParseError::Unsupported) => return None,
+        _ => return Some(Json::Obj(left).compact()),
+    };
+    let old = tokens(&cache);
+    let mut changed = false;
+    for (key, entry) in new {
+        let whose = (field(&entry, "home_account_id"), field(&entry, "client_id"));
+        let of_theirs = |entry: &Json| entry.as_object().is_some_and(|entry| (field(entry, "home_account_id"), field(entry, "client_id")) == whose);
+        // When their latest access token came.
+        let came = |cache: &Object| match cache.get("AccessToken") {
+            Some(Json::Obj(tokens)) => tokens.entries().filter(|(_, entry)| of_theirs(entry)).filter_map(|(_, entry)| field(entry.as_object()?, "cached_at").parse::<u64>().ok()).max(),
+            _ => None,
+        };
+        let secret = field(&entry, "secret");
+        let known = old.iter().find(|(name, _)| *name == key).map(|(_, entry)| field(entry, "secret"));
+        if secret.is_empty() || known.is_none_or(|known| known == secret) || came(&left) < came(&cache) {
+            continue;
+        }
+        for section in ["AccessToken", "RefreshToken", "IdToken"] {
+            let Some(Json::Obj(theirs)) = left.get(section) else { continue };
+            let Some(Json::Obj(ours)) = cache.get_mut(section) else { continue };
+            for name in ours.keys() {
+                if ours.get(&name).is_some_and(of_theirs) && theirs.get(&name).is_none() {
+                    ours.remove(&name);
+                }
+            }
+            for (name, entry) in theirs.entries().filter(|(_, entry)| of_theirs(entry)) {
+                ours.set(&name, entry.clone());
+            }
+        }
+        changed = true;
+    }
+    changed.then(|| Json::Obj(cache).compact())
 }
 
 /// What is in the cache file at the moment an answer has to be put into it,
@@ -656,6 +736,33 @@ impl Cache {
         Json::Obj(whole).compact()
     }
 
+    /// `login()` in src/auth.ts, which signs in with a cache of its own
+    /// (`fresh`) and then puts what is in that into this one: an entry of the
+    /// same key takes the place of the one here, whatever that had. MSAL has
+    /// no part in it, so nothing else is written anew.
+    pub fn with(&self, fresh: &Cache) -> String {
+        let mut whole = self.whole.clone();
+        for name in ["Account", "IdToken", "AccessToken", "RefreshToken", "AppMetadata"] {
+            if !matches!(whole.get(name), Some(Json::Obj(_))) {
+                whole.set(name, Json::Obj(Object::new()));
+            }
+            let (Some(Json::Obj(section)), Some(Json::Obj(new))) = (whole.get_mut(name), fresh.whole.get(name)) else { continue };
+            for (key, entry) in new.entries() {
+                section.set(&key, entry.clone());
+            }
+        }
+        Json::Obj(whole).compact()
+    }
+
+    /// The `username` of the first account as it is written there, when
+    /// there is one.
+    pub fn username(&self) -> Option<String> {
+        match self.whole.get("Account") {
+            Some(Json::Obj(accounts)) => accounts.entries().next().map(|(_, account)| account.as_object().and_then(|account| account.get("username")).and_then(Json::as_str).unwrap_or("").to_string()),
+            _ => None,
+        }
+    }
+
     /// `handleServerTokenResponse` and `saveCacheRecord`: puts the tokens of
     /// an answer of the sign-in service into the cache. `asked_at` is the
     /// time just before the request, `refreshed` the `homeAccountId` whose
@@ -938,6 +1045,11 @@ pub fn expiry(answer: &Object, asked_at: u64) -> u64 {
     (asked_at as f64 + seconds_in(answer, "expires_in")) as u64
 }
 
+/// Whether an answer has an ID token that MSAL cannot read.
+pub fn unreadable_id_token(answer: &Object) -> bool {
+    answer.get("id_token").filter(|token| token.truthy()).is_some_and(|token| token.as_str().and_then(payload).is_none())
+}
+
 /// `extractTokenClaims`, for an answer that has to be dealt with whatever is
 /// in it: `None` where MSAL throws.
 fn payload(secret: &str) -> Option<Object> {
@@ -960,7 +1072,51 @@ mod tests {
         assert_eq!(base64url("YWI").as_deref(), Some(&b"ab"[..]));
         assert_eq!(base64url("YWJj").as_deref(), Some(&b"abc"[..]));
         assert_eq!(base64url("Y"), None);
+        for bytes in [&b""[..], b"a", b"ab", b"abc", b"\xff\xfe\xfb\x00"] {
+            assert_eq!(base64url(&to_base64url(bytes)).as_deref(), Some(bytes));
+        }
+        assert_eq!(to_base64url(b"\xfb\xff"), "-_8");
         assert_eq!(base64url("YW+j"), None);
+    }
+
+    #[test]
+    fn the_stand_in_counts_only_in_a_test() {
+        for home in ["/tmp/rustify-parity-x1/home", "C:\\Temp\\rustify-parity-x1\\home", "rustify-parity-"] {
+            assert!(test_home(home), "{home}");
+        }
+        for home in ["", "/", "/home/alice", "/home/not-rustify-parity-x", "C:\\Users\\alice"] {
+            assert!(!test_home(home), "{home}");
+        }
+    }
+
+    #[test]
+    fn what_a_killed_command_left_is_taken_over_for_accounts_that_are_still_there() {
+        // Each account: its name, its refresh token, when that came.
+        let cache = |accounts: &[(&str, &str, u64)]| {
+            let entries = |of: &dyn Fn(&(&str, &str, u64)) -> String| accounts.iter().map(of).collect::<Vec<_>>().join(",");
+            format!(
+                r#"{{"RefreshToken":{{{}}},"AccessToken":{{{}}}}}"#,
+                entries(&|(who, secret, _)| format!(r#""{who}-rt":{{"home_account_id":"{who}","client_id":"c","secret":"{secret}"}}"#)),
+                entries(&|(who, secret, at)| format!(r#""{who}-at-{at}":{{"home_account_id":"{who}","client_id":"c","secret":"at-{secret}","cached_at":"{at}"}}"#))
+            )
+        };
+        let old = cache(&[("a", "a1", 10)]);
+        // The cache was not written since, or somebody else has signed in.
+        assert_eq!(recovered(&old, &cache(&[("a", "a2", 20)])), Some(cache(&[("a", "a2", 20)])));
+        assert_eq!(recovered(&cache(&[("a", "a1", 10), ("b", "b1", 30)]), &cache(&[("a", "a2", 20)])).unwrap().matches("a1").count(), 0);
+        assert!(recovered(&cache(&[("a", "a1", 10), ("b", "b1", 30)]), &cache(&[("a", "a2", 20)])).unwrap().contains(r#""b1""#));
+        // The account has been refreshed since, or signed out.
+        assert_eq!(recovered(&cache(&[("a", "a3", 30)]), &cache(&[("a", "a2", 20)])), None);
+        assert_eq!(recovered(&cache(&[("b", "b1", 30)]), &cache(&[("a", "a2", 20), ("b", "b1", 30)])), None);
+        assert_eq!(recovered(&cache(&[]), &cache(&[("a", "a2", 20)])), None);
+        // Nothing new, or nothing at all, in what was left.
+        for left in [old.as_str(), "", "   ", "{", "{}", &old[..old.len() - 3]] {
+            assert_eq!(recovered(&old, left), None, "{left}");
+        }
+        // The cache itself is damaged.
+        for damaged in ["", "{", "{}", &old[..old.len() - 3]] {
+            assert_eq!(recovered(damaged, &format!("{old}   ")), Some(old.clone()), "{damaged}");
+        }
     }
 
     #[test]
@@ -1010,13 +1166,4 @@ mod tests {
         assert_eq!(cache.to_text(), r#"{"Account":{"u.t-login.windows.net-t":{"home_account_id":"u.t"}},"RefreshToken":{"x":{"secret":"parity-rt-old"}},"More":[1],"AccessToken":{},"IdToken":{},"AppMetadata":{}}"#);
     }
 
-    #[test]
-    fn a_new_file_counts_when_it_is_whole() {
-        let whole = r#"{"RefreshToken":{"x":{"secret":"parity-rt"}}}"#;
-        assert!(holds_sign_in(whole));
-        assert!(holds_sign_in(&format!("{whole}   ")));
-        for other in ["", "   ", &whole[..whole.len() - 1], r#"{"RefreshToken":{}}"#, r#"{"RefreshToken":{"x":{"secret":""}}}"#] {
-            assert!(!holds_sign_in(other), "{other}");
-        }
-    }
 }

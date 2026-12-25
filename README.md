@@ -33,11 +33,11 @@ install picks the right one. It answers `onenote search` from the local index
 (Linux and macOS), `onenote auth setup`, `--help` and `--version` itself, in a
 few milliseconds, and so the commands that work on OneNote online: `ls`,
 `read`, `notebooks`, `sections`, `section-groups`, `pages`, `rm`, `cp` and
-`rename`, `export` of a page or a section (Linux and macOS), `auth whoami`,
-`auth list` and `auth logout`. It renews your sign-in by itself when the token
-has run out (after about an hour). `auth login`, `sync`, `reindex`, `open` and
-`export` of a whole notebook still run the TypeScript, exactly as before, so
-[bun](https://bun.sh) has to be installed.
+`rename`, `search --online`, `open` and `export` of a page or a section (Linux
+and macOS), `init`, `auth login`, `auth whoami`, `auth list` and `auth logout`.
+It renews your sign-in by itself when the token has run out (after about an
+hour). `sync`, `reindex` and `export` of a whole notebook still run the
+TypeScript, exactly as before, so [bun](https://bun.sh) has to be installed.
 
 ### Manual
 

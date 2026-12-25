@@ -472,6 +472,7 @@ add("usage: -h before the command", ["-h", "pages", "rename"], { sign: "" });
 add("usage: help as the last word", ["pages", "append", "help"], { sign: "" });
 add("usage: help wins over the version", ["read", "-v", "-h"], { sign: "" });
 add("usage: --version", ["--version"], { sign: "" });
+add("usage: --version of a global install", ["--version"], { sign: "", env: { ONENOTE_CLI_PACKAGE_ROOT: "<HOME>/global/node_modules/onenote-cli" }, setup: ['sh "<REPO>/rs/parity/global.sh"'], skip: { win32: "Git Bash's ln -s copies the directories" } });
 add("usage: -v after a command", ["pages", "get", "x", "-v"], { sign: "" });
 const LOCALES = "be cs de en es fi fr he hi hu id it ja ko nb nl nn pirate pl pt pt_BR ru th tr uk_UA uz zh_CN zh_TW".split(" ");
 for (const [i, locale] of LOCALES.entries()) {
@@ -918,6 +919,83 @@ signsIn("an account in MSAL's format before tenant profiles", LIST, REFRESHED, {
 signsIn("another authority", LIST, [], { sign: "config-authority,alice", handback: NOT_REFRESHED });
 signsIn("a good token that is due to be refreshed", LIST, REFRESHED, { sign: "config,alice-refresh-due", again: true, handback: "MSAL refreshes it behind the command's back" });
 signsIn("FORCE_COLOR", LIST, REFRESHED, { env: { FORCE_COLOR: "1" }, handback: "an error would not be printed here, and after the refresh there is no way back" });
+
+// open. The address comes from Graph; what opens it is a stand-in
+// (rs/parity/bin). On Windows only what fails before that is run: the
+// TypeScript would start a real browser there.
+const NO_BROWSER = { win32: "the TypeScript would start a browser" };
+const opens = (name, reference, options = {}) => add(`open: ${name}`, ["open", reference], { shows: ["<HOME>/opened"], skip: NO_BROWSER, ...options });
+opens("a notebook", "Work");
+opens("a section", "Work/Meetings");
+opens("a page", "Work/Meetings/Retro");
+opens("a page id", `1-${guid(0x401)}`, { graph: scene("open-by-id", [[`/me/onenote/pages/1-${guid(0x401)}`, ok(RETRO)]]) });
+opens("an address, as it is", "https://h.example/a b?x=1&y=$(z)#é");
+opens("an address in quotes, of another kind", '"onenote:https://h.example/x"');
+opens("only a client address", "Work/Meetings/Retro", { graph: scene("open-client-only", [[`${SITE}/onenote/pages/${RETRO.id}`, ok({ ...RETRO, links: { oneNoteWebUrl: null, oneNoteClientUrl: { href: "onenote:https://h.example/client" } } })]]) });
+opens("no address", "Work/Meetings/Retro", { graph: scene("open-no-link", [[`${SITE}/onenote/pages/${RETRO.id}`, ok({ id: RETRO.id })]]), skip: undefined });
+opens("a notebook id is ambiguous", `0-${guid(0x101)}`, { skip: undefined });
+opens("no such notebook", "Nope", { skip: undefined });
+opens("no such page", "Work/Meetings/Nope", { skip: undefined });
+opens("nothing but slashes", "//", { skip: undefined });
+opens("nobody is signed in to ask", "Work", { sign: "config-placeholder", skip: undefined, handback: PLACEHOLDER_ON_WINDOWS });
+opens("an address needs no sign-in", "https://h.example/", { sign: "" });
+
+// init
+const INIT = ["init"];
+add("init: signed in", INIT);
+add("init: two accounts", INIT, { sign: "config,bob,alice" });
+make(main, "init: the placeholder client id", INIT, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+back("init: no config.json", "the TypeScript writes one first", INIT, { sign: "" });
+signsIn("init", INIT, REFRESHED);
+
+// search --online: Graph's search, and OneDrive for the address of each hit
+// (asked for all at once, so the log is compared sorted).
+const hit = (summary, { path: at = `${DOCS}/Notebooks/Work/Meetings.one`, title = "Meetings", ...resource } = {}) => ({ hitId: "h", rank: 1, summary, resource: { "@odata.type": "#microsoft.graph.listItem", id: "x", fields: { path: at, title }, ...resource } });
+const online = (name, hits, more = [], query = "plan", options = {}) => {
+  const answer = Array.isArray(hits) ? ok({ value: [{ searchTerms: ["plan"], hitsContainers: [{ hits, total: hits.length, moreResultsAvailable: false }] }] }) : hits;
+  add(`search --online: ${name}`, ["search", query, "--online"], { graph: scene(`online-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`, [["POST /search/query", answer], ...more]), again: true, ...options });
+};
+const DRIVE = (file) => `/me/drive/root:/${file}?$select=webUrl`;
+const WEB = `https://${HOST}/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc=%7B${SECTION_GUID}%7D&file=Meetings.one&action=edit`;
+online("hits", [
+  hit("the <c0>plan</c0> of<ddd/> <b>all</b> "),
+  hit("in a folder", { path: `${DOCS}/Shared/Team%20Notes/A%20%26%20B%23.one`, title: "A & B#" }),
+  hit("not found", { path: `${DOCS}/Work/Gone.one`, title: "Gone" }),
+  hit("<ddd/>", { title: "Dots" }),
+  hit("  <x></x><i></i> ", { title: "No text" }),
+], [
+  [DRIVE("Notebooks/Work/Meetings.one"), ok({ webUrl: `${WEB}&mobileredirect=true&x=1` })],
+  [DRIVE("Shared/Team%20Notes/A%20%26%20B%23.one"), ok({ webUrl: WEB })],
+]);
+online("hits of every shape", [
+  { summary: "no resource" },
+  { summary: "a name", resource: { name: "Old.one.one", webUrl: `${DOCS}/Old.one` } },
+  { summary: "no title", resource: { name: "Other", fields: { path: "https://h.example/elsewhere.one" } } },
+  { summary: null, resource: { name: "No summary" } },
+  hit("no address there", { path: `${DOCS}/N/a.one` }),
+  hit("an empty one", { path: `${DOCS}/N/b.one` }),
+  hit("null", { path: `${DOCS}/N/c.one` }),
+], [[DRIVE("N/a.one"), ok({ id: "a" })], [DRIVE("N/b.one"), ok({ webUrl: "" })], [DRIVE("N/c.one"), { body: "null", headers: { "content-type": "application/json" } }]]);
+online("nothing", []);
+online("only what has no text", [hit("<ddd2/>")]);
+online("an answer without hits", ok({ value: [{}] }));
+online("an answer without a value", ok({}));
+online("the query goes as it is", [], [], `"a b" ü \ 'c'`);
+online("403", graphError(403, "accessDenied", "Access denied."));
+online("a name that cannot be decoded", [hit("x", { path: "https://h.example/Documents/a%zz/b.one" })], [], "plan", { handback: "the TypeScript ends with the runtime's own error" });
+online("an address that is none", [hit("x", { path: "Documents/a/b.one" })], [], "plan", { handback: "jsurl.rs does not take it apart" });
+add("search --online: -o first", ["search", "-o", "plan"], { graph: "online-hits", again: true });
+make(main, "search --online: the placeholder client id", ["search", "plan", "-o"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+signsIn("search --online", ["search", "plan", "--online"], REFRESHED, { on: "online-nothing" });
+
+// auth login, as far as it goes without a browser (rs/parity/login.mjs has
+// the rest).
+const LOGIN = ["auth", "login"];
+make(main, "auth login: the placeholder client id", LOGIN, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+back("auth login: no config.json", "the TypeScript writes one first", LOGIN, { sign: "" });
+add("auth login --help", [...LOGIN, "--help"], { sign: "" });
+back("auth login: --no-all", YARGS, [...LOGIN, "--no-all"], { sign: "config-placeholder" });
+add("auth login: an unknown option", [...LOGIN, "--all"], { sign: "config-placeholder" });
 
 // auth logout
 const LOGOUT = ["auth", "logout"];

@@ -5,7 +5,7 @@ import {
   type AccountInfo,
   CryptoProvider,
 } from "@azure/msal-node";
-import { readFile, writeFile } from "node:fs/promises";
+import { chmod, readFile, realpath, unlink, writeFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -55,8 +55,31 @@ const DEFAULT_CONFIG: AppConfig = {
 };
 
 async function ensureDir(path: string) {
-  const dir = path.substring(0, path.lastIndexOf("/"));
-  await Bun.write(join(dir, ".keep"), "");
+  await Bun.write(join(dirname(path), ".keep"), "");
+}
+
+/** Writes the token cache, which only its owner may read. */
+async function saveCache(text: string) {
+  await ensureDir(CACHE_PATH);
+  try {
+    await chmod(CACHE_PATH, 0o600);
+  } catch {
+    // not there yet, or somebody else's
+  }
+  await writeFile(CACHE_PATH, text, { mode: 0o600 });
+}
+
+/**
+ * Removes the new token cache a killed command of the native binary may have
+ * left beside the old one (rs/src/persist.rs): where nobody is signed in, no
+ * token stays on the disk.
+ */
+async function removeLeftover() {
+  try {
+    const dir = await realpath(dirname(CACHE_PATH));
+    const file = await realpath(CACHE_PATH).catch(() => join(dir, "msal-cache.json"));
+    await unlink(`${file}.new`);
+  } catch {}
 }
 
 async function loadConfig(): Promise<AppConfig> {
@@ -110,8 +133,7 @@ async function createPca(): Promise<PublicClientApplication> {
         },
         afterCacheAccess: async (ctx) => {
           if (ctx.cacheHasChanged) {
-            await ensureDir(CACHE_PATH);
-            await writeFile(CACHE_PATH, ctx.tokenCache.serialize());
+            await saveCache(ctx.tokenCache.serialize());
           }
         },
       },
@@ -160,8 +182,9 @@ function parseRedirectInput(input: string): { code?: string; state?: string; err
   const query = text.includes("?") ? text.slice(text.indexOf("?") + 1) : text;
   const params = new URLSearchParams(query.split("#")[0]);
   const error = params.get("error");
-  if (error) return { error: `${error}: ${params.get("error_description") ?? ""}`.trim() };
-  return { code: params.get("code") ?? undefined, state: params.get("state") ?? undefined };
+  const state = params.get("state") ?? undefined;
+  if (error) return { error: `${error}: ${params.get("error_description") ?? ""}`.trim(), state };
+  return { code: params.get("code") ?? undefined, state };
 }
 
 const page = (title: string, body: string) =>
@@ -194,7 +217,7 @@ async function interactiveFlow(pca: PublicClientApplication): Promise<Authentica
       if (!parsed.code && !parsed.error) return new Response("Waiting for sign-in...");
       // Defer so this response is flushed before the CLI proceeds (and possibly exits on error).
       setTimeout(() => settle(parsed), 50);
-      const ok = !!parsed.code;
+      const ok = !!parsed.code && parsed.state === expectedState;
       return new Response(
         ok
           ? page("Signed in successfully", "You can close this tab and return to the terminal.")
@@ -235,8 +258,9 @@ async function interactiveFlow(pca: PublicClientApplication): Promise<Authentica
     );
 
     const { code, state, error } = await received;
+    // Every redirect of this sign-in carries its state, a refusal too.
+    if (state !== expectedState) throw new Error("Sign-in failed — state mismatch (stale or foreign redirect URL)");
     if (error) throw new Error(`Sign-in failed — ${error}`);
-    if (state && state !== expectedState) throw new Error("Sign-in failed — state mismatch (stale or foreign redirect URL)");
     const result = await pca.acquireTokenByCode({ code: code!, scopes: SCOPES, redirectUri, codeVerifier: verifier });
     if (!result) throw new Error("Authentication failed");
     return result;
@@ -272,8 +296,7 @@ export async function login(): Promise<string> {
   for (const [section, entries] of Object.entries(newTokens)) {
     merged[section] = { ...merged[section], ...entries };
   }
-  await ensureDir(CACHE_PATH);
-  await writeFile(CACHE_PATH, JSON.stringify(merged));
+  await saveCache(JSON.stringify(merged));
   return result.account?.username ?? "(unknown)";
 }
 
@@ -311,6 +334,7 @@ export async function logout(email?: string): Promise<void> {
   // Option C: 1 account → logout that one; multiple + no email → show list
   if (!email) {
     if (accounts.length === 0) {
+      await removeLeftover();
       console.log("Already logged out (no cached tokens).");
       return;
     }
@@ -339,9 +363,12 @@ export async function logout(email?: string): Promise<void> {
 }
 
 export async function logoutAll(): Promise<void> {
+  // First, so that a command refreshing a token right now cannot put it in
+  // place any more; and again, for one that has begun to in the meantime.
+  await removeLeftover();
   try {
-    const { unlink } = await import("node:fs/promises");
     await unlink(CACHE_PATH);
+    await removeLeftover();
     console.log("Logged out all accounts. Token cache removed.");
   } catch {
     console.log("Already logged out (no cached tokens).");

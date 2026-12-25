@@ -65,11 +65,11 @@ impl Fail {
 pub type Res<T> = Result<T, Fail>;
 
 /// `graphBase()`: ONENOTE_GRAPH_BASE when it is `http://127.0.0.1:<port>`
-/// with an optional plain path, otherwise Graph itself. Only the parity
-/// tests set it (rs/parity/graph.mjs).
+/// with an optional plain path and this is a parity run (rs/parity/graph.mjs),
+/// otherwise Graph itself.
 fn base() -> Result<String, HandBack> {
     match std::env::var("ONENOTE_GRAPH_BASE") {
-        Ok(value) if taken(&value) => Ok(value),
+        Ok(value) if taken(&value) && auth::in_test_home()? => Ok(value),
         Ok(_) | Err(std::env::VarError::NotPresent) => Ok(GRAPH.to_string()),
         Err(std::env::VarError::NotUnicode(_)) => Err(HandBack),
     }
@@ -305,9 +305,24 @@ impl Graph {
 
     /// `(await graphFetch(path)).text()`
     pub fn text(&self, path: &str) -> Res<String> {
+        self.read("GET", path, None)
+    }
+
+    /// `(await graphFetch(path, { method: "POST", body })).json()`, for a
+    /// POST that only asks (a search).
+    pub fn ask(&self, path: &str, body: &str) -> Res<Json> {
+        json::parse(&self.read("POST", path, Some(body))?).map_err(|_| Fail::HandBack)
+    }
+
+    /// `await getAccessToken()`
+    pub fn sign_in(&self) -> Res<()> {
+        self.token().map(drop)
+    }
+
+    fn read(&self, method: &str, path: &str, body: Option<&str>) -> Res<String> {
         let token = self.token()?;
         let url = self.address(path).ok_or(HandBack)?;
-        let request = Request { method: "GET", url: &url, content_type: Some("application/json"), body: None };
+        let request = Request { method, url: &url, content_type: Some("application/json"), body };
         let mut answer = self.send(&request, &token).map_err(|_| HandBack)?;
         let mut attempt = 0;
         while attempt < 5 && answer.status == 429 {

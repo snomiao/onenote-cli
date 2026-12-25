@@ -1184,7 +1184,9 @@ yargs(hideBin(process.argv))
   .strict()
   .help()
   .alias("h", "help")
-  .version()
+  // Not left to yargs, which looks for the package from where it is installed
+  // itself, and in a global install finds another one.
+  .version(versionAt(packageRoot(import.meta.url, PACKAGE) ?? "") ?? "unknown")
   .alias("v", "version")
   .showHelpOnFail(true)
   .fail((msg, err, yargs) => {

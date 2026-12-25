@@ -31,6 +31,8 @@ const edit = (text: string, pattern: RegExp, by: string, times?: number) => {
   return text.replace(pattern, by);
 };
 let source = fs.readFileSync(path.join(ROOT, "src/index.ts"), "utf8").replace(/\r\n/g, "\n");
+// (updates.mjs has the version of the package, and imports nothing else.)
+source = edit(source, /^(import .* from ")\.\.(\/updates\.mjs";)$/gm, `$1${ROOT.replaceAll("\\", "/")}$2`, 1);
 source = edit(source, /^import .* from "\.\.?\/.*";$/gm, "");
 source = edit(source, /^if \(!isUpgrade[\s\S]*?^}$/gm, "", 1);
 source = edit(source, /^setLinkResolver[\s\S]*?^}\);$/gm, "", 1);

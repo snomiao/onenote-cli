@@ -1,0 +1,110 @@
+{
+  "extends": "contoso",
+  "POST /v1.0/search/query": [
+    {
+      "json": {
+        "value": [
+          {
+            "searchTerms": [
+              "plan"
+            ],
+            "hitsContainers": [
+              {
+                "hits": [
+                  {
+                    "summary": "no resource"
+                  },
+                  {
+                    "summary": "a name",
+                    "resource": {
+                      "name": "Old.one.one",
+                      "webUrl": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Old.one"
+                    }
+                  },
+                  {
+                    "summary": "no title",
+                    "resource": {
+                      "name": "Other",
+                      "fields": {
+                        "path": "https://h.example/elsewhere.one"
+                      }
+                    }
+                  },
+                  {
+                    "summary": null,
+                    "resource": {
+                      "name": "No summary"
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "no address there",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/N/a.one",
+                        "title": "Meetings"
+                      }
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "an empty one",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/N/b.one",
+                        "title": "Meetings"
+                      }
+                    }
+                  },
+                  {
+                    "hitId": "h",
+                    "rank": 1,
+                    "summary": "null",
+                    "resource": {
+                      "@odata.type": "#microsoft.graph.listItem",
+                      "id": "x",
+                      "fields": {
+                        "path": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/N/c.one",
+                        "title": "Meetings"
+                      }
+                    }
+                  }
+                ],
+                "total": 7,
+                "moreResultsAvailable": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "GET /v1.0/me/drive/root:/N/a.one?$select=webUrl": [
+    {
+      "json": {
+        "id": "a"
+      }
+    }
+  ],
+  "GET /v1.0/me/drive/root:/N/b.one?$select=webUrl": [
+    {
+      "json": {
+        "webUrl": ""
+      }
+    }
+  ],
+  "GET /v1.0/me/drive/root:/N/c.one?$select=webUrl": [
+    {
+      "body": "null",
+      "headers": {
+        "content-type": "application/json"
+      }
+    }
+  ]
+}

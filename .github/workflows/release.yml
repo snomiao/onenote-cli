@@ -166,6 +166,7 @@ jobs:
       smoke-expect: List notebooks, sections, or pages
       smoke-extra: |
         [native] onenote-cli --help => List notebooks, sections, or pages
+        [native] onenote --version => . !> unknown
         [1] [handback] onenote-cli pages create --no-md => Missing required arguments: section, title
         [native] onenote auth setup => === onenote-cli OAuth Setup ===
         [native] onenote-cli auth setup => onenote auth login
