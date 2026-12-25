@@ -1,7 +1,7 @@
 import prettyBytes from "pretty-bytes";
 import { getAccessToken, listAccounts, setCurrentAccount } from "./auth";
 import { listNotebooks } from "./graph";
-import { graphBase } from "./graph-base";
+import { graphAddress, graphBase } from "./graph-base";
 import { readFile, writeFile, mkdir, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -53,7 +53,7 @@ function getNotebookDrivePath(notebook: any): string | null {
 async function graphFetchRaw(path: string): Promise<Response> {
   const token = await getAccessToken();
   const url = path.startsWith("http")
-    ? path
+    ? graphAddress(path)
     : `${graphBase()}${path}`;
   // Retry on 429 with bounded backoff. Total max wait: ~3 min before giving up so the
   // calling section moves on rather than blocking the whole sync.
@@ -1290,7 +1290,10 @@ function buildPageUrl(
     .replace(/\|/g, "\\|");
   const wd = `target(${escapedTitle}|${pageGuid}/)`;
   // Strict encoding (also encode parens) to match OneNote's own URL format
-  const encoded = encodeURIComponent(wd).replace(
+  // Half of an emoji, which a title read from a file may start with, would make
+  // encodeURIComponent throw, and end the sync of the whole account.
+  const whole = wd.replace(/\p{Surrogate}/gu, "\ufffd");
+  const encoded = encodeURIComponent(whole).replace(
     /[!'()*]/g,
     (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()
   );

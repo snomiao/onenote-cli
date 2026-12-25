@@ -46,13 +46,23 @@ pub fn error_text(errors: Errors, text: &str) -> String {
 /// terminal, one that says nothing of its width, or one that is wide enough.
 #[cfg(unix)]
 pub fn wide() -> bool {
-    if !std::io::stdout().is_terminal() {
-        return true;
-    }
+    !std::io::stdout().is_terminal() || size().is_some_and(|columns| columns == 0 || columns >= 80)
+}
+
+/// The width the terminal says it has: 0 when it does not know.
+#[cfg(unix)]
+fn size() -> Option<u16> {
     let mut size = libc::winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };
     // SAFETY: TIOCGWINSZ writes one winsize to the address given.
     let read = unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut size) };
-    read == 0 && (size.ws_col == 0 || size.ws_col >= 80)
+    (read == 0).then_some(size.ws_col)
+}
+
+/// `process.stdout.columns`
+#[cfg(unix)]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+pub fn columns() -> Option<usize> {
+    size().filter(|columns| *columns > 0).map(usize::from)
 }
 
 #[cfg(not(unix))]

@@ -38,6 +38,11 @@
 #   login     `auth login` played through on both, with a stand-in for the
 #             sign-in service and for the browser: what is printed, asked and
 #             saved, and which redirects are refused (rs/parity/login.mjs)
+#   sync      `sync`, `reindex` and the searches that sync first or read the
+#             section files, on both, with stand-ins for Graph and for
+#             OneDrive and generated section files; each goes on from the
+#             other's files, a sync is killed at any moment, and one runs on
+#             a terminal (rs/parity/sync.mjs)
 #   zones     `cargo test` in rs/: the unit tests, among them the one that
 #             compares every time zone the binary reads with the runtime's
 #             own time zone database, for 1970 to 2099 (rs/src/time.rs), and
@@ -54,6 +59,8 @@
 #     `graph-terminal` and the terminal halves of `handback` and
 #     `graph-handback` are left out; the binary hands every command on a
 #     Windows console back anyway (rs/src/main.rs, machine).
+#   - `sync` is left out: SQLite is not compiled in there, and all of it is
+#     handed back.
 #   - Nor is there a time zone to compare: the search, which alone reads
 #     one, is not compiled for Windows, and with it rs/src/time.rs. So there
 #     `cargo test` runs as `unit`, the unit tests of what is compiled.
@@ -95,7 +102,7 @@ if [ -z "$platform" ]; then
 fi
 case "$platform" in
   win32*) runs="plain0 plain1 plain2 plain3 handback0 handback1 graph0 graph1 graph2 graph-handback0 graph-handback1 refresh login unit" ts="python -I rs/parity/ts.py" terminal=no ;;
-  *) runs="plain terminal handback graph graph-terminal graph-handback refresh login zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
+  *) runs="plain terminal handback graph graph-terminal graph-handback refresh login sync zones" ts="sh rs/parity/ts.sh" terminal=yes ;;
 esac
 # The Graph cases: both sides behind the stand-in for Graph.
 graph="node rs/parity/graph.mjs"
@@ -160,6 +167,7 @@ for name in $runs; do
     graph-handback) start graph-handback graph_handback ;;
     refresh) start refresh node rs/parity/refresh.mjs "$binary" ;;
     login) start login node rs/parity/login.mjs "$binary" ;;
+    sync) start sync node rs/parity/sync.mjs "$binary" ;;
     graph-handback[0-9]) start "$name" graph_lane "${name#graph-handback}" 2 --rs "$graph $binary" --handback ONENOTE_CLI_PACKAGE_ROOT=src/index.ts ;;
     zones | unit) start "$name" cargo test --locked --manifest-path rs/Cargo.toml -- --nocapture ;;
   esac
@@ -171,7 +179,7 @@ failed=0
 for name in $runs; do
   code=$(cat "$logs/$name.exit" 2> /dev/null || echo "no exit code")
   if [ "$code" = 0 ]; then
-    grep -E 'case\(s\)|sign-in test|^test result|answers compared' "$logs/$name.log" | sed "s/^/$name: /"
+    grep -E 'case\(s\)|sign-in test|sync test|^test result|answers compared' "$logs/$name.log" | sed "s/^/$name: /"
   else
     echo "$name: FAILED ($code)"
     cat "$logs/$name.log"

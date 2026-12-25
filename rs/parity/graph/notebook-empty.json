@@ -1,0 +1,17 @@
+{
+  "extends": "reads",
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/notebooks/1-00000101-0000-4000-8000-000000000101/sections?$select=id,displayName&$top=100": [
+    {
+      "json": {
+        "value": []
+      }
+    }
+  ],
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/notebooks/1-00000101-0000-4000-8000-000000000101/sectionGroups?$select=id,displayName&$top=100": [
+    {
+      "json": {
+        "value": []
+      }
+    }
+  ]
+}

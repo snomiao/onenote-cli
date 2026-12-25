@@ -452,10 +452,10 @@ add("search: the name of a command", search("ls"), NOTES);
 add("search: the word search", search("search"), NOTES);
 add("search: an equals sign", search("a=b"), NOTES);
 add("search: standard input is not read", search("plan"), { ...NOTES, stdin: "retro\n" });
-back("search: an expression that ends in an operator", "FTS5 rejects it and the TypeScript reads the section files instead", search("plan AND"), NOTES);
-back("search: an operator alone", "FTS5 rejects it and the TypeScript reads the section files instead", search("NOT"), NOTES);
-back("search: an unknown column in an expression", "FTS5 rejects it and the TypeScript reads the section files instead", search("nope:plan OR zzz"), NOTES);
-back("search: an open quote after a word", "FTS5 rejects it and the TypeScript reads the section files instead", search('retro "plan'), NOTES);
+add("search: an expression that ends in an operator", search("plan AND"), NOTES);
+add("search: an operator alone", search("NOT"), NOTES);
+add("search: an unknown column in an expression", search("nope:plan OR zzz"), NOTES);
+add("search: an open quote after a word", search('retro "plan'), NOTES);
 
 // ── search: options ──────────────────────────────────────────────────────────
 
@@ -611,16 +611,19 @@ add("search text: every page, by first line", search('""'), TEXT);
 add("search text: every page, compact", search('""', "-c"), TEXT);
 add("search text: every page, grouped", search('""', "-g"), TEXT);
 
-// Lower case comes from a table recorded from bun (rs/unicode.gen.mjs), and
-// what the runtime may lower-case otherwise goes back.
+// Lower case comes from a table recorded from bun (rs/unicode.gen.mjs). A
+// query with a letter the runtime may lower-case otherwise goes back; on a
+// page such a letter is passed over, as it cannot be part of a match.
 const LOWER = { db: "lower" };
-const UNSURE = "the lower case of a character on the page may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)";
+const UNSURE = "the lower case of a character of the query may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)";
+back("search text: a word with a letter whose lower case came with Unicode 14", UNSURE, search("\u2C00\u2C01\u2C02"), LOWER);
+back("search text: a word with a capital sigma beside a letter that changed", UNSURE, search("ΑΣ\u0295"), LOWER);
 add("search text: capital sigmas beside an apostrophe, a combining mark and a quotation mark", search("needle21"), LOWER);
 add("search text: a capital sigma behind a combining mark ends a word", search("ο\u0301ς"), LOWER);
 add("search text: a capital sigma before a quotation mark and a letter does not", search("ασ\u2019α"), LOWER);
-back("search text: Glagolitic capitals, whose lower case came with Unicode 14", UNSURE, search("needle22"), LOWER);
-back("search text: a code point Unicode 17 does not assign", UNSURE, search("needle23"), LOWER);
-back("search text: a capital sigma beside a letter that changed in Unicode 17", UNSURE, search("needle24"), LOWER);
+add("search text: Glagolitic capitals, whose lower case came with Unicode 14", search("needle22"), LOWER);
+add("search text: a code point Unicode 17 does not assign", search("needle23"), LOWER);
+add("search text: a capital sigma beside a letter that changed in Unicode 17", search("needle24"), LOWER);
 
 // ── search: the time in the last line ────────────────────────────────────────
 
@@ -726,20 +729,28 @@ const SECTION_FILE = JSON.stringify({
     { title: "Retro", body: "What went well." },
   ],
 });
-back("search state: section files but no index", "without an index the TypeScript reads the section files", search("plan"), {
+add("search state: section files but no index", search("plan"), {
   env: { ONENOTE_CACHE_DIR: "<CWD>/cache" },
   files: { "cache/Work/Meetings.json": SECTION_FILE },
 });
-back("search state: section files and an index without pages", "an index without pages is not searched by Rust", search("plan"), {
+add("search state: section files and an index without pages", search("plan"), {
   db: "odd-empty",
   env: { ONENOTE_CACHE_DIR: "<CWD>/cache" },
   files: { "cache/Work/Meetings.json": SECTION_FILE },
 });
-back("search state: the index is not a database", "SQLite cannot read it and the TypeScript reads the section files instead", search("plan"), {
+const NO_DATABASE = {
   setup: [`mkdir -p ${ROOT}/.onenote && printf 'not a database\\n' > ${ROOT}/.onenote/search.db && ${touch(MTIME, `${ROOT}/.onenote/search.db`)}`],
+};
+back("search state: the index is not a database, and nothing else is there", "the TypeScript starts a sync, which asks for credentials", search("plan"), NO_DATABASE);
+add("search state: the index is not a database, but there are section files", search("plan"), {
+  ...NO_DATABASE,
+  closed: true,
+  env: { ONENOTE_CACHE_DIR: "<CWD>/cache" },
+  files: { "cache/Work/Meetings.json": SECTION_FILE },
 });
-back("search state: an index from before the full-text table", "SQLite reports the missing table and the TypeScript reads the section files instead", search("plan"), {
+add("search state: an index from before the full-text table", search("plan"), {
   ...NOTES,
+  closed: true,
   setup: [`bun -e 'import { Database } from "bun:sqlite"; const db = new Database(process.env.ONENOTE_CLI_PACKAGE_ROOT + "/.onenote/search.db"); db.run("DROP TABLE pages_fts"); db.close(true);' && ${touch(MTIME, `${ROOT}/.onenote/search.db`)} && rm -f ${ROOT}/.onenote/search.db-wal ${ROOT}/.onenote/search.db-shm`],
 });
 add("search state: tags need no full-text table", search("#todo", "-c"), {
@@ -827,7 +838,6 @@ usage("search yargs: an option before the command", ["-g", "search", "plan"], NO
 
 // ── everything else is the JavaScript's ──────────────────────────────────────
 
-const NOT_PORTED = "not ported";
 // The Graph commands are ported (rs/parity-graph.gen.mjs has their
 // cases); with the empty HOME of these cases there is no config.json, which
 // the TypeScript writes before it says that a client id is needed.
@@ -847,23 +857,23 @@ back("cli: pages list", NO_CONFIG, ["pages", "list", "Work/Meetings", "--limit",
 usage("cli: pages update with a bad action", ["pages", "update", "x", "-t", "body", "-a", "erase", "-c", "y"]);
 back("cli: read", NO_CONFIG, ["read", "Work/Meetings/Retro"]);
 add("cli: rename with an ID", ["rename", "0-1234567890abcdef", "New name"]);
-back("cli: sync", NOT_PORTED, ["sync"]);
-// reindex writes a new index, so its modification time is the time of the run.
-const AFTER_REINDEX = [AFTER[0], `${FILES} ${ROOT}/.onenote <HOME>/.onenote-cli`];
-back("cli: reindex with nothing cached", NOT_PORTED, ["reindex"], { after: AFTER_REINDEX });
-back("cli: reindex of section files", NOT_PORTED, ["reindex"], {
+back("cli: sync", NO_CONFIG, ["sync"]);
+// reindex writes a new index: its rows are compared, not its bytes, which
+// differ from one SQLite to the next.
+const AFTER_REINDEX = [AFTER[0], `ls -A ${ROOT}/.onenote`, `bun "<REPO>/rs/parity/index-rows.ts" ${ROOT}/.onenote/search.db`];
+const reindex = (name, options) => make(`cli: reindex ${name}`, ["reindex"], { ...options, after: AFTER_REINDEX, handback: { win32: "SQLite is not compiled in there" } });
+reindex("with nothing cached");
+reindex("of section files", {
   env: { ONENOTE_CACHE_DIR: "<CWD>/cache" },
   files: { "cache/Work/Meetings.json": SECTION_FILE },
-  after: AFTER_REINDEX,
 });
 // Where a sync puts them today: <account>/<notebook>/<section>.json.
-back("cli: reindex of section files under an account", NOT_PORTED, ["reindex"], {
+reindex("of section files under an account", {
   db: "notes",
   env: { ONENOTE_CACHE_DIR: "<CWD>/cache" },
   files: { "cache/alice_example.com/Work/Meetings.json": SECTION_FILE },
-  after: AFTER_REINDEX,
 });
-back("search state: section files under an account but no index", "without an index the TypeScript reads the section files", search("plan"), {
+add("search state: section files under an account but no index", search("plan"), {
   env: { ONENOTE_CACHE_DIR: "<CWD>/cache" },
   files: { "cache/alice_example.com/Work/Meetings.json": SECTION_FILE },
 });
@@ -892,7 +902,6 @@ usage("cli: SEARCH in capitals is no command", ["SEARCH", "plan"], NOTES);
 // are kept as written, but for two that are split in two (see the ties); `x`
 // in a name became the group it belongs to. Twelve of them showed where the
 // binary answered differently; those now go back.
-const FTS_REJECTS = "FTS5 rejects it and the TypeScript reads the section files instead";
 const NO_ZONE_NAME = "the runtime reads rules, paths and other spellings its own way; Rust takes zone names only";
 const BEFORE_1970 = "a span that reaches back before 1970, where the two time zone databases were not compared";
 const FOR_THE_RUNTIME = "a variable named for the runtime (BUN_*, NODE_*, MIMALLOC_*, ICU_*): what it does with it is not imitated";
@@ -904,19 +913,7 @@ const LAST_MILLISECOND = "the last millisecond of a second is left to the runtim
 // under TZ and shows UTC (rs/src/time.rs).
 const UNKNOWN_ON_MACOS = "macOS's ICU does not know this zone name under TZ and shows UTC";
 const GOES_BACK = {
-  'search expression: "plan AND NOT project"': FTS_REJECTS,
-  'search expression: "NOT plan"': FTS_REJECTS,
   'search expression: "- title : plan OR zzz"': YARGS,
-  'search expression: "plan AND AND retro"': FTS_REJECTS,
-  'search expression: "and"': FTS_REJECTS,
-  'search expression: "plan or"': FTS_REJECTS,
-  'search expression: "plan.or.retro"': FTS_REJECTS,
-  'search expression: "rowid:1 OR plan"': FTS_REJECTS,
-  'search expression: "plan OR alice\'s"': FTS_REJECTS,
-  'search expression: "plan AND \\"of record\\""': FTS_REJECTS,
-  'search expression: "plan* OR *plan"': FTS_REJECTS,
-  'search expression: "tag:star AND retro"': FTS_REJECTS,
-  'search expression: "#todo OR #done"': FTS_REJECTS,
   "search options: since the year 1": "Rust reads a day only in the years 1000 to 9999",
   "search options: since the year 999": "Rust reads a day only in the years 1000 to 9999",
   "search options: since 00030d": "Rust counts back at most 9999 units",

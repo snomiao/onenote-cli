@@ -1,18 +1,18 @@
 //! `onenote search <query>` against the local index.
 //!
 //! Port of the `search` command in src/index.ts and of `isCacheEmpty`,
-//! `searchLocal` and `cleanSnippet` in src/cache.ts, for the case a synced
-//! machine is in: `<package>/.onenote/search.db` exists and has pages.
+//! `searchLocal` and `cleanSnippet` in src/cache.ts. On a synced machine
+//! `<package>/.onenote/search.db` answers. Without an index, or for a query
+//! FTS5 does not accept, the section files are read instead (`cache::scan`);
+//! where there are none either, a sync comes first (sync.rs).
 //!
-//! Everything is worked out before a byte is written, so whatever turns out
-//! not to be implemented here can still be handed to the JavaScript:
+//! Everything is worked out before a byte is written (or that sync begins),
+//! so whatever turns out not to be implemented here can still be handed to
+//! the JavaScript:
 //!
 //! - `--online` (Microsoft Graph), and any spelling of the command line other
 //!   than the plain ones (see `parse_args`);
-//! - no index, or an empty one: the TypeScript then syncs, or reads the
-//!   section files instead;
-//! - an error from SQLite, a query FTS5 does not accept included: the
-//!   TypeScript then falls back to reading the section files;
+//! - an error from SQLite that is not one of the two above;
 //! - a row that is not what `onenote sync` writes (a NULL title, tag lines
 //!   that are not a list), or a date in a notation only `Date` reads;
 //! - a `TZ` that is not the name of a zone, a zone at a time for which the
@@ -25,9 +25,12 @@ use std::path::Path;
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, OpenFlags};
 
-use crate::js::{self, index_of, slice, squeeze, text, to_lower_case, trim, units};
+use crate::graph::{Fail, Graph};
+use crate::js::{self, index_of, slice, squeeze, text, to_lower_case, to_lower_case_for, trim, units};
 use crate::query::{build_fts_param, parse_tags, Parsed};
-use crate::{time, HandBack};
+use crate::one::ascii_ratio;
+use crate::progress::Progress;
+use crate::{cache, commands, console, js_fallback, sync, time, HandBack, Machine};
 
 /// The command line of a search, in the form the handler sees it.
 #[derive(Debug, Default, PartialEq)]
@@ -168,13 +171,6 @@ struct Page {
     tag_lines: Vec<TagLine>,
 }
 
-fn ascii_ratio(line: &[u16]) -> f64 {
-    if line.is_empty() {
-        return 0.0;
-    }
-    line.iter().filter(|&&u| (0x20..=0x7E).contains(&u)).count() as f64 / line.len() as f64
-}
-
 /// `cleanSnippet(raw, query)` in src/cache.ts: the line of the body that
 /// holds the query, cut to thirty characters either side. `HandBack` where
 /// the lower case of the query or of a line is not certain.
@@ -206,7 +202,7 @@ fn excerpt(raw: &[u16], query: &[u16]) -> Result<Vec<u16>, HandBack> {
     let lower_query = to_lower_case(query).ok_or(HandBack)?;
     let mut matching: Vec<Vec<u16>> = Vec::new();
     for line in js::lines(&stripped).map(squeeze) {
-        if !line.is_empty() && index_of(&to_lower_case(&line).ok_or(HandBack)?, &lower_query).is_some() {
+        if !line.is_empty() && index_of(&to_lower_case_for(&line, &lower_query).ok_or(HandBack)?, &lower_query).is_some() {
             matching.push(line);
         }
     }
@@ -220,7 +216,7 @@ fn excerpt(raw: &[u16], query: &[u16]) -> Result<Vec<u16>, HandBack> {
     }
     // The position is found in the lower-cased line and used on the line
     // itself, as in the TypeScript, although the two can differ in length.
-    let found = index_of(&to_lower_case(best).ok_or(HandBack)?, &lower_query).unwrap_or(0);
+    let found = index_of(&to_lower_case_for(best, &lower_query).ok_or(HandBack)?, &lower_query).unwrap_or(0);
     let start = found.saturating_sub(30);
     let end = (found + query.len() + 30).min(best.len());
     let mut out = Vec::new();
@@ -302,16 +298,40 @@ pub fn openable_by_the_runtime(file: &Path) -> Result<(), HandBack> {
     Ok(())
 }
 
-/// `isCacheEmpty()` and `searchLocal()`, where the index answers.
-fn search_index(file: &Path, request: &Request<'_>) -> Result<Vec<Page>, HandBack> {
+/// What the index says.
+enum Answer {
+    Pages(Vec<Page>),
+    /// It is not there, is none, or does not take the query: the TypeScript
+    /// catches that and reads the section files.
+    Error,
+}
+
+/// An error of SQLite's that is the same in the runtime's.
+fn plain_error(error: &rusqlite::Error) -> bool {
+    matches!(error, rusqlite::Error::SqliteFailure(error, _) if matches!(error.extended_code, rusqlite::ffi::SQLITE_ERROR | rusqlite::ffi::SQLITE_NOTADB))
+}
+
+/// `isCacheEmpty()`, as far as the index goes: whether it has pages.
+/// `HandBack` for one that cannot be read for a reason of its own.
+fn has_pages(file: &Path) -> Result<bool, HandBack> {
+    if std::fs::symlink_metadata(file).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
+        return Ok(false);
+    }
     openable_by_the_runtime(file)?;
     let db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|_| HandBack)?;
-    let pages: i64 = db.query_row("SELECT COUNT(*) as c FROM pages", [], |row| row.get(0)).map_err(|_| HandBack)?;
-    if pages <= 0 {
-        // The TypeScript looks through the cache directory next, and syncs
-        // when that is empty too.
-        return Err(HandBack);
+    match db.query_row("SELECT COUNT(*) as c FROM pages", [], |row| row.get::<_, i64>(0)) {
+        Ok(pages) => Ok(pages > 0),
+        Err(error) if plain_error(&error) => Ok(false),
+        Err(_) => Err(HandBack),
     }
+}
+
+/// The first part of `searchLocal()`.
+fn search_index(file: &Path, request: &Request<'_>) -> Result<Answer, HandBack> {
+    let Ok(db) = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY) else {
+        return if file.exists() { Err(HandBack) } else { Ok(Answer::Error) };
+    };
+    let caught = |error: rusqlite::Error| if plain_error(&error) { Ok(Answer::Error) } else { Err(HandBack) };
     let parsed = request.parsed;
     let fts = !parsed.fts_query.is_empty();
     let prefix = if fts { "p." } else { "" };
@@ -372,9 +392,20 @@ fn search_index(file: &Path, request: &Request<'_>) -> Result<Vec<Page>, HandBac
 
     let mut found = Vec::new();
     {
-        let mut statement = db.prepare(&sql).map_err(|_| HandBack)?;
-        let mut rows = statement.query(rusqlite::params_from_iter(params.iter())).map_err(|_| HandBack)?;
-        while let Some(row) = rows.next().map_err(|_| HandBack)? {
+        let mut statement = match db.prepare(&sql) {
+            Ok(statement) => statement,
+            Err(error) => return caught(error),
+        };
+        let mut rows = match statement.query(rusqlite::params_from_iter(params.iter())) {
+            Ok(rows) => rows,
+            Err(error) => return caught(error),
+        };
+        loop {
+            let row = match rows.next() {
+                Ok(Some(row)) => row,
+                Ok(None) => break,
+                Err(error) => return caught(error),
+            };
             let column = |at: usize| row.get_ref(at).map_err(|_| HandBack).and_then(column_text);
             let section = column(0)?.ok_or(HandBack)?;
             let notebook = column(1)?.ok_or(HandBack)?;
@@ -398,7 +429,55 @@ fn search_index(file: &Path, request: &Request<'_>) -> Result<Vec<Page>, HandBac
         }
     }
     db.close().map_err(|_| HandBack)?;
-    Ok(found)
+    Ok(Answer::Pages(found))
+}
+
+/// `searchLocal()`; `late`: there is no handing back any more.
+fn search_local(places: &cache::Places, query: &[u16], request: &Request<'_>, machine: &Machine, late: bool) -> Result<Vec<Page>, HandBack> {
+    if let Answer::Pages(pages) = search_index(&places.index, request)? {
+        return Ok(pages);
+    }
+    if !late {
+        // A .env file may say where the cache directory is.
+        commands::dotenv_plain(machine)?;
+    }
+    let page = |hit: cache::Hit| Page {
+        title: hit.title,
+        body: hit.body,
+        section: units(&hit.section),
+        notebook: units(&hit.notebook),
+        web_url: Some(units(&hit.web_url)),
+        account: None,
+        last_modified: None,
+        tag_lines: Vec::new(),
+    };
+    Ok(cache::scan(places, query, late, &excerpt)?.into_iter().map(page).collect())
+}
+
+/// The sync before a first search (`syncCache()`), which prints what it does.
+/// `HandBack` before it has begun; afterwards never again.
+fn first_sync(places: &cache::Places, machine: &Machine) -> Result<(), HandBack> {
+    commands::network_plain()?;
+    let (_, errors) = commands::voice()?;
+    let filter = sync::Filter::default();
+    let graph = Graph::new(true)?;
+    let plan = match sync::prepare(places, &filter) {
+        Ok(plan) => Ok(plan),
+        Err(Fail::Notice(text)) => Err(text),
+        Err(_) => return Err(HandBack),
+    };
+    js_fallback::commit();
+    let mut console = console::Console::new(machine.terminal, Some(errors));
+    console.live();
+    console.log("Cache is empty. Syncing notebooks...");
+    match plan {
+        Ok(plan) => sync::run(&plan, &graph, places, &filter, &mut Progress::Log),
+        Err(notice) => {
+            console.error(notice.strip_suffix('\n').unwrap_or(&notice))?;
+            std::process::exit(1);
+        }
+    }
+    Ok(())
 }
 
 /// The colour helpers of src/index.ts. Off a terminal they add nothing, and
@@ -524,7 +603,7 @@ impl Renderer<'_> {
         let matching = self.matching_lines(page);
         let body = display_body(&page.body);
         let query_length = self.parsed.fts_query.len();
-        let found = if self.lower_query.is_empty() { None } else { index_of(&to_lower_case(&body).ok_or(HandBack)?, &self.lower_query) };
+        let found = if self.lower_query.is_empty() { None } else { index_of(&to_lower_case_for(&body, &self.lower_query).ok_or(HandBack)?, &self.lower_query) };
         if let Some(found) = found {
             let start = found.saturating_sub(40);
             let end = (found + query_length + 80).min(body.len());
@@ -653,7 +732,7 @@ type Notebooks<'p> = Ordered<&'p [u16], Sections<'p>>;
 
 /// The whole command: what it writes to standard output. `HandBack` for
 /// everything this file's header lists.
-pub fn run(args: &Args, package_root: &Path, tty: bool) -> Result<String, HandBack> {
+pub fn run(args: &Args, machine: &Machine) -> Result<String, HandBack> {
     let query = units(strip_quotes(&args.query));
     let parsed = parse_tags(&query);
     let limit = args.limit.unwrap_or(100);
@@ -670,7 +749,9 @@ pub fn run(args: &Args, package_root: &Path, tty: bool) -> Result<String, HandBa
     // is one this binary reads the way the JavaScript runtime does.
     let zone = time::local_zone()?;
 
-    let index = package_root.join(".onenote").join("search.db");
+    let tty = machine.terminal;
+    let places = cache::places(&machine.package_root)?;
+    let index = &places.index;
     let request = Request {
         parsed: &parsed,
         notebook: notebook.as_deref(),
@@ -680,7 +761,30 @@ pub fn run(args: &Args, package_root: &Path, tty: bool) -> Result<String, HandBa
         limit,
         offset,
     };
-    let results = search_index(&index, &request)?;
+    let mut late = false;
+    if !has_pages(index)? {
+        // The client id and the cache directory are read now.
+        commands::dotenv_plain(machine)?;
+        if cache::is_empty(&places) {
+            // The words of the search are ones that can be looked for.
+            js::to_lower_case_for(&units("\u{378}"), &to_lower_case(&query).ok_or(HandBack)?).ok_or(HandBack)?;
+            first_sync(&places, machine)?;
+            late = true;
+        }
+    }
+    let answer = search_local(&places, &query, &request, machine, late).and_then(|results| print(args, &parsed, offset, limit, &results, index, &zone, tty, late));
+    match answer {
+        Err(HandBack) if late => {
+            eprintln!("The notebooks are synced now, but the search has to be run again.");
+            std::process::exit(1);
+        }
+        answer => answer,
+    }
+}
+
+/// What the handler prints for the results.
+#[allow(clippy::too_many_arguments)]
+fn print(args: &Args, parsed: &Parsed, offset: u32, limit: u32, results: &[Page], index: &Path, zone: &time::Zone, tty: bool, late: bool) -> Result<String, HandBack> {
     if results.is_empty() {
         return Ok("No results found.\n".to_string());
     }
@@ -706,7 +810,7 @@ pub fn run(args: &Args, package_root: &Path, tty: bool) -> Result<String, HandBa
     };
     let mut renderer = Renderer {
         paint,
-        parsed: &parsed,
+        parsed,
         lower_query: to_lower_case(&parsed.fts_query).ok_or(HandBack)?,
         tag_prefix,
         max_lines: args.max_lines.unwrap_or(5) as usize,
@@ -829,8 +933,16 @@ pub fn run(args: &Args, package_root: &Path, tty: bool) -> Result<String, HandBa
     }
 
     // The index's modification time is what "last synced" shows.
-    let synced = match std::fs::metadata(&index).and_then(|meta| meta.modified()) {
-        Ok(modified) => format!(" \u{2022} last synced: {}", time::locale_string(time::modified_second(modified)?, &zone)?),
+    let synced = match std::fs::metadata(index).and_then(|meta| meta.modified()) {
+        Ok(modified) => {
+            // (Written a moment ago, the last millisecond of a second is as
+            // good as any.)
+            let whole = || modified.duration_since(std::time::UNIX_EPOCH).ok().and_then(|age| i64::try_from(age.as_secs()).ok()).filter(|_| late).ok_or(HandBack);
+            let second = time::modified_second(modified).or_else(|HandBack| whole())?;
+            format!(" \u{2022} last synced: {}", time::locale_string(second, zone)?)
+        }
+        // `stat` failed: nothing is said.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(_) => return Err(HandBack),
     };
     let page_info = if offset > 0 {

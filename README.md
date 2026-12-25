@@ -29,15 +29,13 @@ onenote search "visa interview"
 ```
 
 `onenote` is a native binary on Linux, macOS and Windows, x64 and arm64; the
-install picks the right one. It answers `onenote search` from the local index
-(Linux and macOS), `onenote auth setup`, `--help` and `--version` itself, in a
-few milliseconds, and so the commands that work on OneNote online: `ls`,
-`read`, `notebooks`, `sections`, `section-groups`, `pages`, `rm`, `cp` and
-`rename`, `search --online`, `open` and `export` of a page or a section (Linux
-and macOS), `init`, `auth login`, `auth whoami`, `auth list` and `auth logout`.
-It renews your sign-in by itself when the token has run out (after about an
-hour). `sync`, `reindex` and `export` of a whole notebook still run the
-TypeScript, exactly as before, so [bun](https://bun.sh) has to be installed.
+install picks the right one. On Linux and macOS it answers every command
+itself: `search` from the local index in a few milliseconds, `sync`, `reindex`,
+`export`, and the commands that work on OneNote online. On Windows `search`,
+`sync`, `reindex`, `export` and everything typed on a console run the
+TypeScript the package ships, as do, on every system, a few unusual situations
+(an option in a spelling of its own, a proxy, no configuration file yet), so
+[bun](https://bun.sh) has to be installed.
 
 ### Manual
 

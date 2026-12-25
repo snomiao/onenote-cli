@@ -1,7 +1,7 @@
 //! The commands of src/index.ts that ask Microsoft Graph: `ls`, the
 //! `notebooks`, `sections`, `section-groups` and `pages` commands, `read`,
-//! `export`, `rm`, `cp`, `rename`, `open` and `search --online`; with them
-//! `init`, `auth whoami`, `auth list`, `auth login` and `auth logout`, and
+//! `export`, `rm`, `cp`, `rename`, `open`, `sync` and `search --online`; with
+//! them `reindex`, `init`, `auth whoami`, `auth list`, `auth login` and `auth logout`, and
 //! yargs's own answers (`--help`, `--version`, a command line that is wrong).
 //!
 //! args.rs reads the command line, help.rs has what yargs prints. When a
@@ -19,6 +19,8 @@ use crate::json::{self, Json};
 use crate::markdown::markdown_to_html;
 use crate::refs::{normalize_ref, Session};
 use crate::render::{encode_uri_component, sha4};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use crate::{cache, progress::Progress, sync};
 use crate::{auth, export, help, jsurl, login, online, persist, read, HandBack, Machine};
 
 /// The command's own values, in the names of src/index.ts.
@@ -30,12 +32,12 @@ struct Listing {
 /// Whether the command prints on stderr even when all goes well, or changes
 /// something: then it is started only where stderr can be written here.
 fn needs_errors(id: &str) -> bool {
-    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list" | "auth logout" | "init" | "open" | "search")
+    !matches!(id, "ls" | "notebooks list" | "notebooks get" | "sections list" | "sections get" | "section-groups list" | "pages list" | "pages get" | "auth whoami" | "auth list" | "auth logout" | "init" | "open" | "search" | "reindex")
 }
 
 /// Variables that change where fetch connects or whom it trusts: bun reads
 /// them, the client here does not.
-fn network_plain() -> Result<(), HandBack> {
+pub fn network_plain() -> Result<(), HandBack> {
     for (name, value) in std::env::vars_os() {
         let name = name.to_string_lossy().to_ascii_uppercase();
         if matches!(name.as_str(), "HTTP_PROXY" | "HTTPS_PROXY" | "ALL_PROXY" | "SSL_CERT_FILE" | "SSL_CERT_DIR") && !value.is_empty() {
@@ -47,13 +49,13 @@ fn network_plain() -> Result<(), HandBack> {
 
 /// Variables in a .env file that would count: the client id, a proxy, the
 /// home directory, the language.
-fn dotenv_plain(machine: &Machine) -> Result<(), HandBack> {
+pub fn dotenv_plain(machine: &Machine) -> Result<(), HandBack> {
     crate::runtime::dotenv_without(&machine.package_root, &[b"ONENOTE", b"PROXY", b"SSL", b"CERT", b"HOME", b"PROFILE", b"LANG", b"LC_", b"YARGS", b"COLOR"])
 }
 
 /// The language and the look of an error, where both are known and yargs
 /// would wrap its help as it stands here.
-fn voice() -> Result<(&'static str, Errors), HandBack> {
+pub fn voice() -> Result<(&'static str, Errors), HandBack> {
     if !console::wide() {
         return Err(HandBack);
     }
@@ -133,7 +135,10 @@ fn work(id: &'static str, values: &Values, machine: &Machine) -> Result<(Console
             1
         }
     };
-    session.finish()?;
+    let kept = session.finish();
+    if !session.graph.begun() {
+        kept?;
+    }
     Ok((console, code))
 }
 
@@ -375,7 +380,19 @@ fn answer(id: &str, values: &Values, session: &mut Session, console: &mut Consol
         }
         "auth login" => login::sign_in(console)?,
         "auth logout" => logout(values.text("email"), values.flag("all"), console)?,
-        // `sync`, `reindex`, and a search that search.rs has not taken.
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        "sync" => {
+            let value = |name: &str| values.text(name).map(str::to_string);
+            let filter = sync::Filter { account: value("account"), notebook: value("notebook"), section: value("section") };
+            let places = cache::places(session.package_root())?;
+            let plan = sync::prepare(&places, &filter)?;
+            crate::js_fallback::commit();
+            sync::run(&plan, &session.graph, &places, &filter, &mut Progress::new(terminal));
+        }
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        "reindex" => console.out(cache::reindex(&cache::places(session.package_root())?)?),
+        // A search that search.rs has not taken; on Windows also `sync` and
+        // `reindex`, which write the index that is not compared there.
         _ => return Err(Fail::HandBack),
     }
     Ok(())

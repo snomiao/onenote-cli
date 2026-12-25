@@ -804,7 +804,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search: an operator alone",
@@ -823,7 +825,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search: an unknown column in an expression",
@@ -842,7 +846,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search: an open quote after a word",
@@ -861,7 +867,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search options: -n",
@@ -3958,6 +3966,44 @@
       }
     },
     {
+      "name": "search text: a word with a letter whose lower case came with Unicode 14",
+      "args": [
+        "search",
+        "ⰀⰁⰂ"
+      ],
+      "env": {
+        "TZ": "UTC"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "bun \"<REPO>/rs/parity/make-db.ts\" \"<REPO>/rs/parity/db/lower.json\" --mtime 2026-03-08T09:05:07Z --wal empty"
+      ],
+      "after": [
+        "ls -A <CWD> <HOME>",
+        "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
+      ],
+      "handback": "the lower case of a character of the query may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)"
+    },
+    {
+      "name": "search text: a word with a capital sigma beside a letter that changed",
+      "args": [
+        "search",
+        "ΑΣʕ"
+      ],
+      "env": {
+        "TZ": "UTC"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "bun \"<REPO>/rs/parity/make-db.ts\" \"<REPO>/rs/parity/db/lower.json\" --mtime 2026-03-08T09:05:07Z --wal empty"
+      ],
+      "after": [
+        "ls -A <CWD> <HOME>",
+        "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
+      ],
+      "handback": "the lower case of a character of the query may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)"
+    },
+    {
       "name": "search text: capital sigmas beside an apostrophe, a combining mark and a quotation mark",
       "args": [
         "search",
@@ -4037,7 +4083,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "the lower case of a character on the page may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search text: a code point Unicode 17 does not assign",
@@ -4056,7 +4104,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "the lower case of a character on the page may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search text: a capital sigma beside a letter that changed in Unicode 17",
@@ -4075,7 +4125,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "the lower case of a character on the page may be another in another runtime's Unicode (rs/src/js.rs lowercase_unsure, final_sigma)"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search time: Tokyo",
@@ -5248,7 +5300,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "without an index the TypeScript reads the section files"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search state: section files and an index without pages",
@@ -5271,10 +5325,12 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "an index without pages is not searched by Rust"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
-      "name": "search state: the index is not a database",
+      "name": "search state: the index is not a database, and nothing else is there",
       "args": [
         "search",
         "plan"
@@ -5290,7 +5346,33 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "SQLite cannot read it and the TypeScript reads the section files instead"
+      "handback": "the TypeScript starts a sync, which asks for credentials"
+    },
+    {
+      "name": "search state: the index is not a database, but there are section files",
+      "args": [
+        "search",
+        "plan"
+      ],
+      "env": {
+        "TZ": "UTC",
+        "ONENOTE_CACHE_DIR": "<CWD>/cache"
+      },
+      "files": {
+        "cache/Work/Meetings.json": "{\"section\":\"Meetings\",\"notebook\":\"Work\",\"webUrl\":\"https://contoso.sharepoint.com/sites/eng/Meetings.one\",\"pages\":[{\"title\":\"Weekly sync\",\"body\":\"Discussed the project plan for Q3.\",\"pageGuid\":\"11111111-1111-4111-8111-111111111111\"},{\"title\":\"Retro\",\"body\":\"What went well.\"}]}"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "mkdir -p \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote && printf 'not a database\\n' > \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db && sh \"<REPO>/rs/parity/touch.sh\" 2026-03-08T09:05:07Z \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db"
+      ],
+      "after": [
+        "ls -A <CWD> <HOME>",
+        "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
+      ],
+      "handback": {
+        "darwin": "macOS's SQLite cannot open an index in WAL mode read-only without its -wal file, and the TypeScript then takes the cache for empty",
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search state: an index from before the full-text table",
@@ -5310,7 +5392,10 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "SQLite reports the missing table and the TypeScript reads the section files instead"
+      "handback": {
+        "darwin": "macOS's SQLite cannot open an index in WAL mode read-only without its -wal file, and the TypeScript then takes the cache for empty",
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search state: tags need no full-text table",
@@ -6799,7 +6884,7 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "not ported"
+      "handback": "no config.json: the TypeScript writes one first"
     },
     {
       "name": "cli: reindex with nothing cached",
@@ -6814,9 +6899,12 @@
       ],
       "after": [
         "ls -A <CWD> <HOME>",
-        "node \"<REPO>/rs/parity/files.mjs\" \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
+        "ls -A \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote",
+        "bun \"<REPO>/rs/parity/index-rows.ts\" \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db"
       ],
-      "handback": "not ported"
+      "handback": {
+        "win32": "SQLite is not compiled in there"
+      }
     },
     {
       "name": "cli: reindex of section files",
@@ -6835,9 +6923,12 @@
       ],
       "after": [
         "ls -A <CWD> <HOME>",
-        "node \"<REPO>/rs/parity/files.mjs\" \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
+        "ls -A \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote",
+        "bun \"<REPO>/rs/parity/index-rows.ts\" \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db"
       ],
-      "handback": "not ported"
+      "handback": {
+        "win32": "SQLite is not compiled in there"
+      }
     },
     {
       "name": "cli: reindex of section files under an account",
@@ -6857,9 +6948,12 @@
       ],
       "after": [
         "ls -A <CWD> <HOME>",
-        "node \"<REPO>/rs/parity/files.mjs\" \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
+        "ls -A \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote",
+        "bun \"<REPO>/rs/parity/index-rows.ts\" \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db"
       ],
-      "handback": "not ported"
+      "handback": {
+        "win32": "SQLite is not compiled in there"
+      }
     },
     {
       "name": "search state: section files under an account but no index",
@@ -6881,7 +6975,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "without an index the TypeScript reads the section files"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "auth setup: the guide",
@@ -7565,7 +7661,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"NOT plan\"",
@@ -7584,7 +7682,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan NOT (project OR batter)\"",
@@ -7811,7 +7911,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"and\"",
@@ -7830,7 +7932,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan or\"",
@@ -7849,7 +7953,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan.or.retro\"",
@@ -7868,7 +7974,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"body:plan AND title:retro\"",
@@ -7908,7 +8016,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan OR alice's\"",
@@ -7927,7 +8037,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan OR é\"",
@@ -8009,7 +8121,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan* OR *plan\"",
@@ -8028,7 +8142,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"plan\\nOR\\tretro\"",
@@ -8089,7 +8205,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"#todo OR #done\"",
@@ -8108,7 +8226,9 @@
         "ls -A <CWD> <HOME>",
         "node \"<REPO>/rs/parity/files.mjs\" --mtime \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/search.db \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote <HOME>/.onenote-cli"
       ],
-      "handback": "FTS5 rejects it and the TypeScript reads the section files instead"
+      "handback": {
+        "win32": "the search is not ported for Windows: bun's SQLite, time zone data and console there were never compared"
+      }
     },
     {
       "name": "search expression: \"title:\\\"weekly sync\\\" OR zzz\"",

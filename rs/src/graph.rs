@@ -12,6 +12,11 @@
 //! The JavaScript then asks Graph again from the start, so those requests are
 //! made twice; none of them changes anything.
 //!
+//! `raw` (`graphFetchRaw` in src/cache.ts) and `settled` are for a command
+//! that has begun to print or to write (`onenote sync`): they never hand
+//! back. After `begin` (`onenote export` of more than a page) `get`, `text`
+//! and `download` do not either.
+//!
 //! A request that changes something (`change`) is made once. Nothing is
 //! handed back after it has been sent, whatever the answer or without one:
 //! the JavaScript would make the change again. It is made again only when the
@@ -19,7 +24,7 @@
 //! of Graph's, which is followed as fetch follows it.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use crate::auth;
@@ -113,6 +118,16 @@ fn retry_delay(attempt: u32, retry_after: Option<&str>) -> Option<u64> {
             (ms <= 2_147_483_647.0).then_some(ms as u64)
         }
         _ => Some((2000u64 << attempt).min(60_000)),
+    }
+}
+
+/// The same for `graphFetchRaw`: at most a minute, and ten seconds doubled
+/// each time where the answer does not say.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+fn raw_retry_delay(attempt: u32, retry_after: Option<&str>) -> u64 {
+    match parse_int(retry_after.unwrap_or("0")) {
+        Some(seconds) if seconds > 0.0 => (seconds * 1000.0).min(60_000.0) as u64,
+        _ => (10_000u64 << attempt).min(60_000),
     }
 }
 
@@ -211,6 +226,22 @@ impl Done {
         let text = any_text(body);
         json::parse_any(&text).map_err(|_| Fail::Error(format!("JSON Parse error: {}", json::complaint(&text))))
     }
+
+    /// `res.ok`
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+    pub fn ok(&self) -> bool {
+        (200..=299).contains(&self.status)
+    }
+
+    /// `res.arrayBuffer()`
+    pub fn bytes(self) -> Res<Vec<u8>> {
+        self.body.map_err(|lost| Fail::Error(lost.message().into()))
+    }
+
+    /// `res.text()`
+    pub fn text(self) -> Res<String> {
+        self.bytes().map(|bytes| any_text(&bytes))
+    }
 }
 
 pub struct Graph {
@@ -225,9 +256,15 @@ pub struct Graph {
     patient: bool,
     /// Whether Graph has answered anything yet.
     reached: AtomicBool,
-    /// Whether the last answer `settle` read left its connection open, so
-    /// that bun's fetch would use that one for the next request.
-    kept: AtomicBool,
+    /// How many connections the answers `settle` and `raw` read have left
+    /// open and unused: bun's fetch would use one of them for the next
+    /// request.
+    kept: AtomicUsize,
+    /// Whether an account was chosen (`use_account`).
+    chosen: AtomicBool,
+    /// Whether the command has begun to print or to write (`Session::begin`):
+    /// from then on no request is handed back.
+    begun: AtomicBool,
     #[cfg(feature = "net")]
     agent: ureq::Agent,
 }
@@ -249,7 +286,9 @@ impl Graph {
             sites: HashMap::new(),
             patient,
             reached: AtomicBool::new(false),
-            kept: AtomicBool::new(false),
+            kept: AtomicUsize::new(0),
+            chosen: AtomicBool::new(false),
+            begun: AtomicBool::new(false),
             #[cfg(feature = "net")]
             agent: agent(true),
         })
@@ -262,7 +301,10 @@ impl Graph {
         // Requests may run side by side: one of them refreshes, the others
         // wait for what it gets.
         let mut held = self.token.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(token) = held.as_ref().filter(|token| !token.stale() || login::unsaved()) {
+        // (In a sync, a token that MSAL would not find in the cache again is
+        // used as long as it is good, not asked for before every request.)
+        let due = |token: &auth::Token| if self.chosen.load(Ordering::SeqCst) { token.expired() } else { token.stale() };
+        if let Some(token) = held.as_ref().filter(|token| !due(token) || login::unsaved()) {
             return Ok(token.secret.clone());
         }
         let token = match auth::config()? {
@@ -277,6 +319,96 @@ impl Graph {
             (Err(Fail::Error(_)), Some(token)) if changed() && !login::unsaved() => Ok(token.secret.clone()),
             (Err(fail), _) => Err(fail),
         }
+    }
+
+    /// `setCurrentAccount(account)`, by its `homeAccountId`: the requests
+    /// that follow are that account's, or the first one's for `None`.
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+    pub fn use_account(&self, home_account_id: Option<&str>) {
+        auth::set_current(home_account_id);
+        *self.token.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        self.chosen.store(home_account_id.is_some(), Ordering::SeqCst);
+    }
+
+    /// See `begun`.
+    pub fn begin(&self) {
+        self.begun.store(true, Ordering::SeqCst);
+    }
+
+    pub fn begun(&self) -> bool {
+        self.begun.load(Ordering::SeqCst)
+    }
+
+    /// Whether a failure would be printed here.
+    pub fn patient(&self) -> bool {
+        self.patient
+    }
+
+    /// `getAccessToken()` where there is no handing back any more.
+    fn token_now(&self) -> Res<String> {
+        self.token().map_err(|fail| if fail == Fail::HandBack { Fail::Error("The access token is gone. Run the command again.".into()) } else { fail })
+    }
+
+    /// `(await graphFetch(path)).json()` where there is no handing back any
+    /// more: what goes wrong is an error.
+    pub fn settled(&self, path: &str) -> Res<Json> {
+        self.settled_answer(path)?.json()
+    }
+
+    fn settled_answer(&self, path: &str) -> Res<Done> {
+        let token = self.token_now()?;
+        let url = self.address(path).ok_or_else(|| Fail::Error(format!("Not an address of Microsoft Graph: {path}")))?;
+        self.settle(&Request { method: "GET", url: &url, content_type: Some("application/json"), body: None }, &token)
+    }
+
+    /// `graphFetchRaw(path)` in src/cache.ts: a 429 is asked again up to
+    /// three times, any other status is the caller's to look at. It never
+    /// hands back.
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+    pub fn raw(&self, path: &str) -> Res<Done> {
+        let token = self.token_now()?;
+        let url = self.address(path).ok_or_else(|| Fail::Error(format!("Not an address of Microsoft Graph: {path}")))?;
+        let mut attempt = 0;
+        loop {
+            let answer = self.follow_out(&url, &token)?;
+            if answer.status != 429 || attempt == 3 {
+                return Ok(Done { status: answer.status, body: answer.body, operation: String::new() });
+            }
+            wait(raw_retry_delay(attempt, answer.retry_after.as_deref()));
+            attempt += 1;
+        }
+    }
+
+    /// A GET that follows redirects off Graph too: OneDrive sends a file from
+    /// another host, at an address that is good for that file and needs no
+    /// token. As with fetch, the token stays behind when the host changes,
+    /// and does not come back.
+    fn follow_out(&self, url: &str, token: &str) -> Res<Answer> {
+        let mut url = url.to_string();
+        let mut token = token;
+        for _ in 0..=MOST_REDIRECTS {
+            let answer = self.once_more(&Request { method: "GET", url: &url, content_type: None, body: None }, token).map_err(|lost| Fail::Error(lost.message().into()))?;
+            let to = match (answer.status, answer.location.as_deref()) {
+                (301 | 302 | 303 | 307 | 308, Some(to)) if !to.is_empty() => to,
+                _ => return Ok(answer),
+            };
+            url = match self.redirected(&url, to) {
+                Some(same_host) => same_host,
+                None => {
+                    token = "";
+                    self.elsewhere(to).ok_or_else(|| Fail::Error(format!("Graph API {}: a redirect to an address that is not followed", answer.status)))?
+                }
+            };
+        }
+        Err(Fail::Error("TooManyRedirects: The response redirected too many times. For more information, pass `verbose: true` in the second argument to fetch()".into()))
+    }
+
+    /// A whole address on another host, over TLS (or on this machine in a
+    /// parity run).
+    fn elsewhere(&self, to: &str) -> Option<String> {
+        let to = to.split('#').next().unwrap_or(to);
+        let taken = to.starts_with("https://") || (self.base != GRAPH && to.starts_with("http://127.0.0.1:"));
+        (taken && to.bytes().all(|b| b.is_ascii_graphic())).then(|| to.to_string())
     }
 
     /// What `graphFetch(path)` asks: a path below the Graph address, or a
@@ -300,11 +432,17 @@ impl Graph {
 
     /// `(await graphFetch(path)).json()`
     pub fn get(&self, path: &str) -> Res<Json> {
+        if self.begun() {
+            return self.settled(path);
+        }
         json::parse(&self.text(path)?).map_err(|_| Fail::HandBack)
     }
 
     /// `(await graphFetch(path)).text()`
     pub fn text(&self, path: &str) -> Res<String> {
+        if self.begun() {
+            return self.settled_answer(path)?.text();
+        }
         self.read("GET", path, None)
     }
 
@@ -438,47 +576,54 @@ impl Graph {
     }
 
     /// Sends a request. When the connection is closed without an answer, and
-    /// it is one that was used before, bun's fetch asks once more by itself on
-    /// a new one. For a request that only reads (the state of a copy) that is
+    /// it is one that was used before, bun's fetch asks again by itself, on the
+    /// next of those, and at last on a new one. For a request that only reads (the state of a copy) that is
     /// done here too: to give up there would tell the user that a copy
     /// failed that is on its way. (bun does it for a DELETE as well; here a
     /// change is sent once.)
     fn once_more(&self, request: &Request, token: &str) -> Result<Answer, Lost> {
-        let used_before = self.kept.swap(false, Ordering::SeqCst);
-        let answer = match self.send(request, token) {
-            Err(Lost::Closed) if used_before && request.method == "GET" => self.send(request, token),
-            answer => answer,
-        }?;
+        let answer = loop {
+            let used_before = self.kept.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |open| open.checked_sub(1)).is_ok();
+            match self.send(request, token) {
+                Err(Lost::Closed) if used_before && request.method == "GET" => {}
+                answer => break answer?,
+            }
+        };
         // fetch does not read what comes with a redirect, and gives such a
         // connection up.
         let read = answer.location.is_none() || matches!(&answer.body, Ok(body) if body.is_empty());
-        self.kept.store(answer.kept && answer.body.is_ok() && read, Ordering::SeqCst);
+        if answer.kept && answer.body.is_ok() && read {
+            self.kept.fetch_add(1, Ordering::SeqCst);
+        }
         Ok(answer)
     }
 
     /// `fetchAuthed(resourceUrl)` and its body, for the address
     /// `normalizeOneNoteResourceUrl` made (one on graph.microsoft.com).
     pub fn download(&self, url: &str) -> Res<Download> {
-        let token = self.token()?;
+        let begun = self.begun();
+        let token = if begun { self.token_now()? } else { self.token()? };
         let url = if self.base == GRAPH { url.to_string() } else { self.address(url).ok_or(HandBack)? };
         let request = Request { method: "GET", url: &url, content_type: None, body: None };
         let mut attempt = 0;
         let answer = loop {
-            let Ok(answer) = self.send(&request, &token) else { return Ok(Download::Lost) };
+            let answer = if begun { self.follow_out(&url, &token).map_err(|_| Lost::Other) } else { self.send(&request, &token) };
+            let Ok(answer) = answer else { return Ok(Download::Lost) };
             if attempt == 6 || !matches!(answer.status, 429 | 503 | 504) {
                 break answer;
             }
             if !self.patient {
                 return Err(Fail::HandBack);
             }
-            wait(retry_delay(attempt, answer.retry_after.as_deref()).ok_or(HandBack)?);
+            let delay = retry_delay(attempt, answer.retry_after.as_deref());
+            wait(if begun { delay.unwrap_or(1) } else { delay.ok_or(HandBack)? });
             attempt += 1;
         };
         let Ok(bytes) = answer.body else { return Ok(Download::Lost) };
         match answer.status {
             200..=299 => Ok(Download::Got(Media { bytes, content_type: answer.content_type.unwrap_or_default() })),
             // fetch follows a redirect.
-            100..=199 | 300..=399 => Err(Fail::HandBack),
+            100..=199 | 300..=399 if !begun => Err(Fail::HandBack),
             status => Ok(Download::Refused(format!("Graph API {status}: {}", any_text(&bytes)))),
         }
     }
@@ -500,7 +645,10 @@ impl Graph {
 
     #[cfg(feature = "net")]
     fn send(&self, request: &Request, token: &str) -> Result<Answer, Lost> {
-        let mut built = ureq::http::Request::builder().method(request.method).uri(request.url).header("Authorization", format!("Bearer {token}"));
+        let mut built = ureq::http::Request::builder().method(request.method).uri(request.url);
+        if !token.is_empty() {
+            built = built.header("Authorization", format!("Bearer {token}"));
+        }
         if let Some(kind) = request.content_type {
             built = built.header("Content-Type", kind);
         }
@@ -601,9 +749,13 @@ fn reachable(url: &str) -> Result<(), HandBack> {
     addresses.any(|address| TcpStream::connect_timeout(&address, std::time::Duration::from_secs(10)).is_ok()).then_some(()).ok_or(HandBack)
 }
 
-/// Larger answers than this are left to the JavaScript.
+/// Larger answers than this are not read: more than OneNote lets a section
+/// grow to.
 #[cfg(feature = "net")]
-const MAX_BODY: u64 = 256 * 1024 * 1024;
+const MAX_BODY: u64 = 4 << 30;
+
+#[cfg(feature = "net")]
+const SILENCE: Option<std::time::Duration> = Some(std::time::Duration::from_secs(300));
 
 /// An HTTP client that does what `fetch` does for the plain case and nothing
 /// of its own: no proxy from the environment (a machine with proxy variables
@@ -621,8 +773,12 @@ fn agent(keep_connections: bool) -> ureq::Agent {
         .max_redirects_will_error(false)
         .proxy(None)
         .user_agent(concat!("onenote-cli/", env!("CARGO_PKG_VERSION")))
-        // bun gives up on a silent server after five minutes.
-        .timeout_global(Some(std::time::Duration::from_secs(300)))
+        // bun gives up on a server that is silent for five minutes, however
+        // long the whole takes.
+        .timeout_connect(SILENCE)
+        .timeout_recv_response(SILENCE)
+        .timeout_per_read(SILENCE)
+        .timeout_per_write(SILENCE)
         .build()
         .new_agent()
 }
@@ -645,6 +801,26 @@ mod tests {
         assert_eq!(retry_delay(0, Some("1, 7")), Some(1000));
         assert_eq!(retry_delay(0, Some("2147483")), Some(2_147_483_000));
         assert_eq!(retry_delay(0, Some("2147484")), None);
+    }
+
+    #[test]
+    fn a_sync_waits_at_most_a_minute() {
+        assert_eq!(raw_retry_delay(0, None), 10_000);
+        assert_eq!(raw_retry_delay(1, Some("0")), 20_000);
+        assert_eq!(raw_retry_delay(2, Some("soon")), 40_000);
+        assert_eq!(raw_retry_delay(0, Some("7")), 7000);
+        assert_eq!(raw_retry_delay(0, Some("99999999999")), 60_000);
+    }
+
+    #[test]
+    fn a_file_is_fetched_from_another_host_over_tls_only() {
+        let mut graph = Graph::new(true).unwrap();
+        assert_eq!(graph.elsewhere("https://contoso.example/f?a=b#c").as_deref(), Some("https://contoso.example/f?a=b"));
+        for to in ["http://contoso.example/f", "http://127.0.0.1:1/f", "//contoso.example/f", "/f", "https://contoso.example/a b", "ftp://x/"] {
+            assert_eq!(graph.elsewhere(to), None, "{to}");
+        }
+        graph.base = "http://127.0.0.1:7/v1.0".into();
+        assert_eq!(graph.elsewhere("http://127.0.0.1:1/f").as_deref(), Some("http://127.0.0.1:1/f"));
     }
 
     #[test]
