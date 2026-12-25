@@ -41,8 +41,11 @@ const DEVICE_CODE: &str = "/common/oauth2/v2.0/devicecode";
 /// The version of @azure/msal-node whose requests these are (bun.lock).
 const MSAL_NODE: &str = "2.16.3";
 
-/// How long the code may take to reach the clipboard.
-const COPYING: Duration = Duration::from_secs(15);
+/// How long the code may take to reach the clipboard. The TypeScript waits
+/// without an end. On Windows clipboardy starts PowerShell, which takes half a
+/// second as a rule, but 12 in the bare environment of a parity case, and
+/// more on a busy machine.
+const COPYING: Duration = Duration::from_secs(100);
 
 /// `ApiId` of msal-node: what the service is told the program has called.
 const SILENT: &str = "62";
@@ -472,9 +475,7 @@ fn throttle(answer: &Answer) -> Option<Throttle> {
 /// everything else, and says so when it worked, as the TypeScript does. It
 /// is done by the library the TypeScript does it with (clipboardy, in the
 /// package), which knows every system's ways; without it, or without bun,
-/// the code is only shown. A clipboard that another program keeps busy
-/// (seen on Windows) does not hold up the command, which would have waited
-/// for ever.
+/// the code is only shown.
 fn copy(code: String, errors: Errors) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         use std::io::Write;

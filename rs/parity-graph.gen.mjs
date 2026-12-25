@@ -799,9 +799,9 @@ const refused = (error, more = {}, status = 400, headers) => ({ status, ...(head
 const enterCode = { json: { user_code: "PARITY123", device_code: "parity-dc-1", verification_uri: "https://login.example/device", expires_in: 900, interval: 1, message: "To sign in, use a web browser to open the page https://login.example/device and enter the code PARITY123 to authenticate." } };
 /**
  * The same without the code apart, so that nothing is copied to the
- * clipboard. There is one clipboard for all the cases that run side by side,
- * and on Windows two that write to it at once can block each other: so one
- * case copies, and the others do not. (Nor could a case that ends with an
+ * clipboard. On Windows that goes through PowerShell, which takes 12 seconds
+ * and more in a case's bare environment: so one case copies, and the others
+ * do not. (Nor could a case that ends with an
  * error: the command does not wait for the copy then, and whether it still
  * says "copied" would be a matter of milliseconds.)
  */
