@@ -161,6 +161,15 @@ pub struct Account {
     pub name: Option<String>,
 }
 
+/// `setCurrentAccount(account)`: the account (by `homeAccountId`) whose
+/// tokens are asked for from now on. `None`: the first one.
+static CURRENT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+pub fn set_current(home_account_id: Option<&str>) {
+    *CURRENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = home_account_id.map(str::to_string);
+}
+
 struct Entries<'a>(Vec<(String, &'a Object)>);
 
 /// One section of the cache: an object of objects.
@@ -233,7 +242,12 @@ impl Token {
 
     /// Whether MSAL would refresh it now (`isTokenExpired`).
     pub fn stale(&self) -> bool {
-        self.once || now() + RENEWAL > self.expires_on
+        self.once || self.expired()
+    }
+
+    /// Whether it is old, or about to be.
+    pub fn expired(&self) -> bool {
+        now() + RENEWAL > self.expires_on
     }
 }
 
@@ -664,9 +678,21 @@ impl Cache {
         &self.accounts
     }
 
-    /// What `acquireTokenSilent` finds for the first account.
+    /// The account whose token is wanted: the current one (`set_current`),
+    /// otherwise the first.
+    fn current(&self) -> Option<&Account> {
+        match CURRENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).as_deref() {
+            Some(home) => self.accounts.iter().find(|account| account.home_account_id == home),
+            None => self.accounts.first(),
+        }
+    }
+
+    /// What `acquireTokenSilent` finds for the current account.
     pub fn access_token(&self) -> Result<Found, HandBack> {
-        let account = self.accounts.first().ok_or(HandBack)?;
+        self.access_token_of(self.current().ok_or(HandBack)?)
+    }
+
+    pub fn access_token_of(&self, account: &Account) -> Result<Found, HandBack> {
         let realm = if account.tenant_id.is_empty() { "common".to_string() } else { lower(&account.tenant_id)? };
         let wanted: Vec<String> = SCOPES.iter().map(|scope| scope.to_ascii_lowercase()).collect();
         let matching: Vec<&AccessToken> = self
@@ -698,10 +724,13 @@ impl Cache {
         Ok(Found::Good(found))
     }
 
-    /// The refresh token MSAL takes for the first account, and the account's
-    /// `homeAccountId`.
+    /// The refresh token MSAL takes for the current account, and the
+    /// account's `homeAccountId`.
     pub fn refresh_token(&self) -> Result<(&str, &str), HandBack> {
-        let account = self.accounts.first().ok_or(HandBack)?;
+        self.refresh_token_of(self.current().ok_or(HandBack)?)
+    }
+
+    pub fn refresh_token_of<'a>(&'a self, account: &'a Account) -> Result<(&'a str, &'a str), HandBack> {
         if self.family {
             return Err(HandBack);
         }

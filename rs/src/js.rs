@@ -95,14 +95,36 @@ pub fn index_of(units: &[u16], needle: &[u16]) -> Option<usize> {
 /// word it stands (see `final_sigma`). Half an emoji is neither a letter nor
 /// part of a word and stays as it is.
 pub fn to_lower_case(units: &[u16]) -> Option<Vec<u16>> {
+    lower_case(units, false)
+}
+
+/// `text.toLowerCase()` where it is only looked for `needle` in it, which is
+/// in lower case itself. What a section file's noise is made of is often a
+/// character whose lower case is not certain; it cannot be part of a match as
+/// long as the needle has no letter that such a character might become. Those
+/// are in Latin Extended-B and the IPA extensions, or not certain themselves;
+/// and what a sigma becomes depends on its neighbours. For a needle with one
+/// of them, `None` as from `to_lower_case`.
+pub fn to_lower_case_for(text: &[u16], needle: &[u16]) -> Option<Vec<u16>> {
+    let plain = || char::decode_utf16(needle.iter().copied()).all(|point| point.map_or(true, |c| !matches!(c, '\u{180}'..='\u{2af}' | '\u{3c2}' | '\u{3c3}') && !lowercase_unsure(c)));
+    lower_case(text, false).or_else(|| if plain() { lower_case(text, true) } else { None })
+}
+
+/// `lenient`: an uncertain character stays as it is.
+fn lower_case(units: &[u16], lenient: bool) -> Option<Vec<u16>> {
     let points: Vec<Result<char, u16>> = char::decode_utf16(units.iter().copied()).map(|decoded| decoded.map_err(|lone| lone.unpaired_surrogate())).collect();
     let mut out = Vec::with_capacity(units.len());
     for (at, point) in points.iter().enumerate() {
         match *point {
             Err(lone) => out.push(lone),
             Ok(c) if c.is_ascii() => out.push(u16::from(c.to_ascii_lowercase() as u8)),
-            Ok(SIGMA) => out.push(if final_sigma(&points, at)? { 0x3C2 } else { 0x3C3 }),
-            Ok(c) if lowercase_unsure(c) => return None,
+            Ok(SIGMA) => out.push(if final_sigma(&points, at).or(lenient.then_some(false))? { 0x3C2 } else { 0x3C3 }),
+            Ok(c) if lowercase_unsure(c) => {
+                if !lenient {
+                    return None;
+                }
+                out.extend(c.encode_utf16(&mut [0; 2]).iter());
+            }
             Ok(c) => match table_lower(c) {
                 Some(lower) => out.extend(lower.encode_utf16()),
                 None => out.extend(c.encode_utf16(&mut [0; 2]).iter()),
@@ -302,6 +324,16 @@ mod tests {
         let mut cut = units("AΣ");
         cut.insert(1, 0xD83D);
         assert_eq!(to_lower_case(&cut), Some(vec![0x61, 0xD83D, 0x3C3]));
+    }
+
+    #[test]
+    fn noise_does_not_keep_a_plain_word_from_being_found() {
+        let lower = |text: &str, needle: &str| to_lower_case_for(&units(text), &units(needle)).map(|lower| t(&lower));
+        assert_eq!(lower("\u{378} THE PLAN \u{1c89}\u{3a3}", "plan").as_deref(), Some("\u{378} the plan \u{1c89}\u{3c3}"));
+        // What is uncertain might become one of these.
+        for needle in ["\u{264}", "\u{3c3}", "\u{378}", "a\u{19b}"] {
+            assert_eq!(lower("\u{378} PLAN", needle), None, "{needle}");
+        }
     }
 
     #[test]

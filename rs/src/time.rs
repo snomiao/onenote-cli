@@ -177,6 +177,11 @@ pub fn local_zone() -> Result<Zone, HandBack> {
     }
 }
 
+/// `new Date().toISOString()`
+pub fn now_iso() -> String {
+    Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
 /// Today's date in local time, `YYYY-MM-DD` (`todayStamp` in src/export.ts).
 pub fn local_day() -> Result<String, HandBack> {
     let zone = local_zone()?;

@@ -21,7 +21,7 @@
 // After that, what only the binary does: that it hands back or gives up
 // before the browser is opened, and that other commands can go on meanwhile.
 
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -148,7 +148,7 @@ const visit = (at, target, method = "GET", host = "localhost") =>
  * ["see", text on stderr], ["end"] (of the input). `<state>` stands for the
  * state in the address.
  */
-async function playThrough(side, { steps = [["visit", GOOD]], reply = tokens("alice"), env, terminal, before, sign, setup, command = ["auth", "login"], extra } = {}) {
+async function playThrough(side, { steps = [["visit", GOOD]], reply = tokens("alice"), env, terminal, before, sign, setup, command = ["auth", "login"], extra, limit = 60_000 } = {}) {
   const at = setUp(side, { sign, setup });
   play = { reply, before, asked: [], at };
   const words = [...(terminal ? ["python3", path.join(HERE, "terminal.py")] : []), ...(side === "typescript" ? ["bun", path.join(at.root, "src", "index.ts")] : [binary]), ...command];
@@ -163,7 +163,7 @@ async function playThrough(side, { steps = [["visit", GOOD]], reply = tokens("al
     child.on("error", reject);
     child.on("close", (code, signal) => resolve((ended = { code: signal ?? code })));
   });
-  const timer = setTimeout(() => child.kill("SIGKILL"), 60_000);
+  const timer = setTimeout(() => child.kill("SIGKILL"), limit);
   const printed = () => (terminal ? stdout : stderr);
   const seen = [];
   try {
@@ -291,6 +291,15 @@ await both("no refresh token", { sign: "config,alice", reply: tokens("alice", { 
 await both("a cache with fields and spaces of its own", { sign: "config,alice-extras,bob,spaced" }, { "token cache": "Unknown" });
 await both("an empty cache", { sign: "config,empty-cache" }, { "token cache": "parity-rt-alice-9" });
 await both("every account is signed out meanwhile", { sign: "config,bob", before: ({ at }) => fs.unlinkSync(at.cache) }, { "token cache": "parity-rt-alice-9" });
+await both("`auth logout --all` in another terminal meanwhile", {
+  sign: "config,bob",
+  // Each side's own; the TypeScript's removes the cache and nothing else.
+  before: async ({ at }) => {
+    if (at.side === "typescript") return fs.unlinkSync(at.cache);
+    const out = await new Promise((done) => execFile(binary, ["auth", "logout", "--all"], { cwd: at.cwd, env: environment(at), encoding: "utf8" }, (_, stdout, stderr) => done(stdout + stderr)));
+    if (fs.existsSync(at.cache) || /HANDED/.test(out)) throw new Error(`auth logout --all: ${out}`);
+  },
+}, { stdout: "Logged in as alice@contoso.example", "token cache": "parity-rt-alice-9" });
 await both("the cache is damaged meanwhile", { sign: "config,bob", before: ({ at }) => fs.writeFileSync(at.cache, '{"Account":{') }, { "token cache": "parity-rt-alice-9" });
 await both("somebody else signs in meanwhile", {
   before: ({ at }) => {
@@ -299,6 +308,12 @@ await both("somebody else signs in meanwhile", {
   },
 }, { "token cache": ["parity-rt-bob", "parity-rt-alice-9"] });
 await both("the client id from ONENOTE_CLIENT_ID, and no directory yet", { sign: "", env: { ONENOTE_CLIENT_ID: "11111111-2222-4333-8444-555555555555" } }, { "files at home": ".keep msal-cache.json" });
+
+await test("the service takes more than two minutes to answer", async () => {
+  const { left } = await playThrough("binary", { before: () => pause(125_000), limit: 200_000 });
+  has(left.stdout, "Logged in as alice@contoso.example");
+  has(left["token cache"], "parity-rt-alice-9");
+}, windows && "the same code as elsewhere, and the job has little time there");
 
 const NO_TERMINAL = windows && "no pseudo-terminal there";
 for (const [name, options] of [["on a terminal", { sign: "config,bob" }], ["on a terminal, without a state", { steps: [["visit", "/?code=parity-code-1"]] }]]) {

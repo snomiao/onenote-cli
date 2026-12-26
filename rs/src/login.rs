@@ -233,7 +233,7 @@ pub fn sign_in(console: &mut Console) -> Res<()> {
     let mut fresh = Cache::empty(&service.client);
     let _ = fresh.store(&tokens, asked_at, None);
     keeper
-        .settle(|| match held(&service.client) {
+        .settle_anyway(|| match held(&service.client) {
             Held::Cache(cache) => Ok(Some(cache.with(&fresh))),
             Held::Gone | Held::Damaged => Ok(Some(Cache::empty(&service.client).with(&fresh))),
             Held::Closed(why) => Err(why),
@@ -556,7 +556,7 @@ impl Service {
             .https_only(self.base == LOGIN)
             .proxy(None)
             .user_agent(concat!("onenote-cli/", env!("CARGO_PKG_VERSION")))
-            .timeout_global(Some(Duration::from_secs(120)))
+            .timeout_global(Some(persist::ANSWER_TIMEOUT))
             .build()
             .new_agent();
         let mut request = agent.post(format!("{}{path}", self.base)).header("Content-Type", "application/x-www-form-urlencoded;charset=utf-8");

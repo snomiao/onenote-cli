@@ -726,7 +726,12 @@ yargs(hideBin(process.argv))
         section: argv.section as string | undefined,
       };
       const { runSyncUI } = await import("./sync-ui");
-      await runSyncUI((emit) => syncCache(() => {}, emit, filter));
+      let failures: Awaited<ReturnType<typeof syncCache>> = [];
+      await runSyncUI(async (emit) => {
+        failures = await syncCache(() => {}, emit, filter);
+      });
+      for (const { account, message } of failures) console.error(`Sync failed for ${account}: ${message}`);
+      if (failures.length > 0) process.exitCode = 1;
     }
   )
 

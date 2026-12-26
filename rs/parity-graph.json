@@ -5998,8 +5998,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "the TypeScript looks for tables by place in the text made small"
+      ]
     },
     {
       "name": "read: a link that cannot be decoded",
@@ -6020,8 +6019,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": "decodeURIComponent throws"
+      ]
     },
     {
       "name": "read: an address with the page's Graph ID",
@@ -6641,7 +6639,168 @@
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
         "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
       ],
-      "handback": "what is written by then depends on which request was faster"
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, a page of which is dropped",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/page-dropped.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, a page of which is busy at first",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/page-busy.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section that is not listed",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/section-not-listed.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, an image of which is dropped",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/image-dropped.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a section, a file where its directory should be",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/file-in-the-way.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "files": {
+        "s": "a file"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a page with a link that cannot be decoded",
+      "args": [
+        "export",
+        "Work/Meetings",
+        "s"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/export-bad-link.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
     },
     {
       "name": "export: a notebook",
@@ -6665,7 +6824,305 @@
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
         "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
       ],
-      "handback": "notebooks and section groups are not ported"
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook as HTML, its media in one directory",
+      "args": [
+        "export",
+        "Work",
+        "n",
+        "--format",
+        "html",
+        "--assets-dir",
+        "media"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-export.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook, and [date]",
+      "args": [
+        "export",
+        "Work",
+        "[date]"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-export.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" "
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      },
+      "normalize": [
+        [
+          "\\d{4}-\\d\\d-\\d\\d(?=[/\\n])",
+          "<TODAY>"
+        ]
+      ]
+    },
+    {
+      "name": "export: a notebook by its address",
+      "args": [
+        "export",
+        "https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-export.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook, a page of which fails",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-page-fails.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook, a group of which is not listed",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/group-not-listed.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook that is not listed",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-not-listed.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: no such notebook",
+      "args": [
+        "export",
+        "Nope",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/reads.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: an empty notebook",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/notebook-empty.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook in a library that is too large to list",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/too-large.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook in such a library, whose folder is not known",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/too-large-no-folder.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
+    },
+    {
+      "name": "export: a notebook in such a library, a folder of which fails",
+      "args": [
+        "export",
+        "Work",
+        "n"
+      ],
+      "env": {
+        "ONENOTE_PARITY_GRAPH": "<REPO>/rs/parity/graph/too-large-fails.json",
+        "ONENOTE_PARITY_GRAPH_LOG": "<ROOT>/graph.log"
+      },
+      "setup": [
+        "sh \"<REPO>/rs/parity/package.sh\"",
+        "node \"<REPO>/rs/parity/auth.mjs\" \"<HOME>\" config,alice"
+      ],
+      "after": [
+        "sort -u \"<ROOT>/graph.log\"",
+        "ls -A <CWD>",
+        "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
+        "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
+        "node \"<REPO>/rs/parity/show.mjs\" \"<CWD>\""
+      ],
+      "handback": {
+        "win32": "export is left to the JavaScript there: Windows' paths have rules of their own"
+      }
     },
     {
       "name": "export: no such page",

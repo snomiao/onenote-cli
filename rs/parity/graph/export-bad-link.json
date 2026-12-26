@@ -1,0 +1,36 @@
+{
+  "extends": "reads",
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000402!1-00000201-0000-4000-8000-000000000201/content": [
+    {
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      },
+      "body": "<html><head><title>x</title></head><body><p><a href=\"onenote:100%.one#x&base-path=https://h.example/n\">x</a></p></body></html>"
+    }
+  ],
+  "GET /v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/sections/1-00000201-0000-4000-8000-000000000201/pages?$select=id,title,links&$top=100&$orderby=order": [
+    {
+      "json": {
+        "value": [
+          {
+            "id": "1-00000000000000000000000000000402!1-00000201-0000-4000-8000-000000000201",
+            "title": "Weekly sync",
+            "createdDateTime": "2026-01-05T08:00:00Z",
+            "lastModifiedDateTime": "2026-03-04T07:00:00Z",
+            "contentUrl": "https://graph.microsoft.com/v1.0/sites/contoso-my.sharepoint.com,00000051-0000-4000-8000-000000000051,00000052-0000-4000-8000-000000000052/onenote/pages/1-00000000000000000000000000000402!1-00000201-0000-4000-8000-000000000201/content",
+            "level": 0,
+            "order": 6,
+            "links": {
+              "oneNoteClientUrl": {
+                "href": "onenote:https://contoso-my.sharepoint.com/personal/alice_contoso_example/Documents/Notebooks/Work/Meetings.one#Weekly%20sync&section-id={00000201-0000-4000-8000-000000000201}&page-id={00000402-0000-4000-8000-000000000402}&end"
+              },
+              "oneNoteWebUrl": {
+                "href": "https://contoso-my.sharepoint.com/personal/alice_contoso_example/_layouts/15/Doc.aspx?sourcedoc={00000501-0000-4000-8000-000000000501}&action=edit&wd=target%28Meetings.one%7C00000201-0000-4000-8000-000000000201%2FWeekly%20sync%7C00000402-0000-4000-8000-000000000402%2F%29"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

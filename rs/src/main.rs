@@ -37,11 +37,19 @@ mod update_check;
 // The search, and what only it needs. Linux and macOS only: see `search`
 // below.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
+mod cache;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod js;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod one;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod progress;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod query;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod search;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod sync;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod time;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -139,7 +147,7 @@ fn searchable(_args: &[String]) -> bool {
 fn search(args: &[String]) -> Result<String, HandBack> {
     let args = search::parse_args(args).ok_or(HandBack)?;
     let machine = machine()?;
-    search::run(&args, &machine.package_root, machine.terminal)
+    search::run(&args, &machine)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]

@@ -60,8 +60,9 @@ jobs:
       smoke-expect: List notebooks, sections, or pages
       # Rust against TypeScript, on the binaries that were just built, on
       # Linux, macOS and Windows (rs/parity.gen.mjs says what the cases are;
-      # nothing in them reaches Microsoft, and every case that would sync
-      # runs with an empty home, without a token; the Graph commands, those
+      # nothing in them reaches Microsoft: the cases of a sync run against
+      # stand-ins on 127.0.0.1, any other that would start one with an empty
+      # home, without a token; the Graph commands, those
       # that change something among them, run against a stand-in for Graph and
       # for the sign-in service on 127.0.0.1, rs/parity-graph.gen.mjs). rs/parity/proof.sh runs,
       # side by side, in bash (Git Bash on Windows):
@@ -78,6 +79,11 @@ jobs:
       #     a full disk, which must not lose it (rs/parity/refresh.mjs);
       #   - `auth login` played through on both, with a stand-in for the
       #     service and for the browser (rs/parity/login.mjs);
+      #   - `sync`, `reindex` and the searches that sync first or read the
+      #     section files, played through on both with generated notebooks,
+      #     each going on from the other's files, killed, and on a terminal
+      #     (rs/parity/sync.mjs; not on Windows, where all that is handed
+      #     back);
       #   - `cargo test` in rs/, for the test that compares every time zone
       #     the binary reads with the time zone database of the bun that is
       #     installed here (inside bun on Linux; on macOS bun takes the
@@ -110,8 +116,8 @@ jobs:
       # `ls` with a path three deep fails before it signs in or asks Graph,
       # so the binary prints yargs's help and the error itself (exit 1)
       # anywhere; every other command that asks Graph needs a token.
-      # `onenote search` is not run here on purpose: without an index the
-      # TypeScript starts a sync, and on a machine that is signed in that is
+      # `onenote search` is not run here on purpose: without an index it
+      # starts a sync, and on a machine that is signed in that is
       # a real one. (It is native on Linux and macOS and handed back on
       # Windows; the parity job shows that on each.)
       smoke-extra: |

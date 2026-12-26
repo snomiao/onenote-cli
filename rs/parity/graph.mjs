@@ -146,7 +146,7 @@ const server = http.createServer((req, res) => {
     used.set(key, turn + 1);
     const reply = replies[Math.min(turn, replies.length - 1)];
     if (reply.drop) {
-      req.socket.destroy();
+      setTimeout(() => req.socket.destroy(), reply.delay ?? 0);
       return;
     }
     if (reply.claims) reply.json = { ...reply.json, id_token: idToken(reply.claims) };

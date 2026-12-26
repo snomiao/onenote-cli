@@ -45,9 +45,13 @@ use crate::console::{self, Errors};
 use crate::graph::Fail;
 use crate::HandBack;
 
-/// Longer than a request to the sign-in service may take (login.rs), so that
-/// a lock is given up on only when something is wrong.
-pub const LOCK_TIMEOUT: Duration = Duration::from_secs(150);
+/// How long a request to the sign-in service may take (login.rs): as long as
+/// bun's fetch waits for a server that is silent.
+pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// Longer than that, so that a lock is given up on only when something is
+/// wrong.
+pub const LOCK_TIMEOUT: Duration = Duration::from_secs(ANSWER_TIMEOUT.as_secs() + 30);
 
 /// After this long a command that waits for the lock says so.
 const QUIET: Duration = Duration::from_secs(3);
@@ -269,6 +273,25 @@ impl Keeper {
         };
         let _ = fs::remove_file(&self.next);
         settled
+    }
+
+    /// `settle` for a new sign-in. When every account is signed out in
+    /// another terminal while it is under way, the new file is taken away
+    /// too. That holds for the accounts there were, not for the one the user
+    /// is signing in just now: a new file is made for it.
+    pub fn settle_anyway(&mut self, mut make: impl FnMut() -> Result<Option<String>, String>) -> Result<bool, String> {
+        for _ in 0..3 {
+            // Before it is asked for, and again once it is there to be used.
+            let gone = fs::symlink_metadata(&self.next).is_err();
+            if gone && self.make().is_err() {
+                break;
+            }
+            match self.settle(&mut make) {
+                Err(_) if fs::symlink_metadata(&self.next).is_err() && fs::symlink_metadata(&self.path).is_err() => {}
+                settled => return settled,
+            }
+        }
+        self.settle(make)
     }
 
     /// The new file, which has `text` in it and is on the disk, takes the
@@ -512,6 +535,31 @@ mod tests {
         });
         assert_eq!(done, Ok(false));
         assert!(!home.cache().exists() && !leftover(&home.cache()));
+    }
+
+    #[test]
+    fn a_new_sign_in_is_kept_when_everybody_else_is_signed_out() {
+        // Before the new text is made, and while it is on its way.
+        for late in [false, true] {
+            let home = Home::new("anew", "one");
+            let mut keeper = home.keeper();
+            if !late {
+                assert!(discard(&home.cache()));
+            }
+            let mut signed_out = !late;
+            let done = keeper.settle_anyway(|| {
+                let text = fs::read_to_string(home.cache()).unwrap_or_default();
+                if !signed_out {
+                    signed_out = discard(&home.cache());
+                }
+                Ok(Some(format!("{text}mine")))
+            });
+            assert_eq!((done, home.read().as_str()), (Ok(true), "mine"), "{late}");
+            #[cfg(unix)]
+            assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(home.cache()).unwrap().permissions()) & 0o777, 0o600);
+            drop(keeper);
+            assert!(!leftover(&home.cache()));
+        }
     }
 
     #[test]
