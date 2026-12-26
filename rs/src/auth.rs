@@ -113,21 +113,35 @@ pub fn config() -> Result<Config, HandBack> {
     }
 }
 
+/// The notice names the file as `path.join(homedir(), ".onenote-cli", "config.json")`
+/// spells it. For a plain Windows drive path, turn both separators into
+/// backslashes. Leave UNC and device paths, relative paths and components
+/// that need normalization to the runtime.
+fn windows_notice_path(home: &str) -> Result<String, HandBack> {
+    if !matches!(home.as_bytes(), [b'A'..=b'Z' | b'a'..=b'z', b':', b'\\' | b'/', ..]) {
+        return Err(HandBack);
+    }
+    let home = home.replace('/', "\\");
+    let dir = home.strip_suffix('\\').unwrap_or(&home);
+    if dir.split('\\').skip(1).any(|part| part.is_empty() || part.ends_with(['.', ' ']) || part.contains(':')) {
+        return Err(HandBack);
+    }
+    Ok(format!(r"{dir}\.onenote-cli\config.json"))
+}
+
 /// The notice createPca prints for the placeholder client id, on stderr,
-/// before `process.exit(1)`. The path is `path.join`'s, which on Linux and
-/// macOS only needs the home directory to be written plainly (no `//`, no
-/// `.` or `..` in it); on Windows it turns every `/` into `\`, which is not
-/// reproduced.
+/// before `process.exit(1)`.
 pub fn notice() -> Result<String, HandBack> {
-    if cfg!(windows) {
-        return Err(HandBack);
-    }
     let home = home()?.into_os_string().into_string().map_err(|_| HandBack)?;
-    let trimmed = if home.len() > 1 { home.strip_suffix('/').unwrap_or(&home) } else { &home };
-    if trimmed.contains("//") || trimmed.split('/').any(|part| part == "." || part == "..") || trimmed.is_empty() {
-        return Err(HandBack);
-    }
-    let path = if trimmed == "/" { "/.onenote-cli/config.json".to_string() } else { format!("{trimmed}/.onenote-cli/config.json") };
+    let path = if cfg!(windows) {
+        windows_notice_path(&home)?
+    } else {
+        let trimmed = if home.len() > 1 { home.strip_suffix('/').unwrap_or(&home) } else { &home };
+        if trimmed.contains("//") || trimmed.split('/').any(|part| part == "." || part == "..") || trimmed.is_empty() {
+            return Err(HandBack);
+        }
+        if trimmed == "/" { "/.onenote-cli/config.json".to_string() } else { format!("{trimmed}/.onenote-cli/config.json") }
+    };
     Ok(format!(
         "Please configure your Azure AD app credentials in:\n  {path}\n\nTo register an app:\n  1. Go to https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps\n  2. New registration -> Name: onenote-cli, Supported account types: Personal + Org\n  3. Set platform to 'Mobile and desktop applications'\n  4. Copy the Application (client) ID into config.json\n\n"
     ))
@@ -1093,6 +1107,32 @@ fn payload(secret: &str) -> Option<Object> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_notice_spells_the_path_as_bun_does() {
+        // These node:path.win32.join examples check spelling on any host.
+        // The graph and handback cases on Windows also exercise USERPROFILE,
+        // reading the file and printing the notice through a pipe.
+        for (home, expected) in [
+            (r"C:\", r"C:\.onenote-cli\config.json"),
+            ("d:/", r"d:\.onenote-cli\config.json"),
+            (r"C:\Users\Alice", r"C:\Users\Alice\.onenote-cli\config.json"),
+            ("x:/Users/Test User/", r"x:\Users\Test User\.onenote-cli\config.json"),
+            (r"D:\Users/東西\", r"D:\Users\東西\.onenote-cli\config.json"),
+        ] {
+            assert_eq!(windows_notice_path(home).ok().as_deref(), Some(expected), "{home}");
+        }
+    }
+
+    #[test]
+    fn windows_notice_leaves_other_profiles_to_bun() {
+        for home in [
+            "", "C:", "C:Users", "1:/Users", r"\Users", r"\\server\share", r"\\?\C:\Users", r"\\.\C:\Users",
+            r"C:\\Users", "C:/Users//", "C:/./Users", "C:/Users/../Other", "C:/Users./Alice", "C:/Users /Alice", "C:/D:/Users",
+        ] {
+            assert!(windows_notice_path(home).is_err(), "{home}");
+        }
+    }
 
     #[test]
     fn base64url_decodes_without_padding() {

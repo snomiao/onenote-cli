@@ -251,7 +251,6 @@ const back = (name, why, args, options) => make(main, name, args, { ...options, 
 
 const FULL = { name: "full", list: NOTEBOOKS.map((n) => ({ id: n.id, displayName: n.displayName, webUrl: n.links?.oneNoteWebUrl?.href, lastModifiedDateTime: n.lastModifiedDateTime })) };
 const WITHOUT_WORK = { name: "without-work", list: FULL.list.filter((n) => n.displayName !== "Work") };
-const PLACEHOLDER_ON_WINDOWS = { win32: "the notice names the configuration file, which path.join spells with backslashes there; not reproduced" };
 
 // auth whoami / auth list: the accounts, from the token cache.
 add("auth whoami: one account", ["auth", "whoami"]);
@@ -270,8 +269,8 @@ add("auth whoami: an access token that has expired", ["auth", "whoami"], { sign:
 add("auth whoami: the client id from ONENOTE_CLIENT_ID, no config.json", ["auth", "whoami"], { sign: "alice", env: { ONENOTE_CLIENT_ID: "11111111-2222-4333-8444-555555555555" } });
 add("auth whoami: another client id in ONENOTE_CLIENT_ID", ["auth", "whoami"], { sign: "config,alice", env: { ONENOTE_CLIENT_ID: "99999999-8888-4777-8666-555555555555" } });
 add("auth whoami: LANG=de_DE.UTF-8", ["auth", "whoami"], { env: { LANG: "de_DE.UTF-8" } });
-make(main, "auth whoami: the placeholder client id", ["auth", "whoami"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
-make(main, "notebooks list: the placeholder client id", ["notebooks", "list"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "auth whoami: the placeholder client id", ["auth", "whoami"], { sign: "config-placeholder" });
+make(main, "notebooks list: the placeholder client id", ["notebooks", "list"], { sign: "config-placeholder" });
 back("auth whoami: no config.json", "the TypeScript writes one first", ["auth", "whoami"], { sign: "" });
 back("auth whoami: an account in MSAL's format before tenant profiles", "MSAL rewrites the token cache", ["auth", "whoami"], { sign: "config,alice-outdated" });
 back("auth whoami: a token cache that is not JSON", "MSAL reads it as empty; not reproduced", ["auth", "whoami"], { sign: "config,bad-cache" });
@@ -762,7 +761,7 @@ change("notebooks create: an error of another shape", ["notebooks", "create", "x
 change("notebooks create: in Japanese, 403", ["notebooks", "create", "x"], [[POST(NB), graphError(403, "x", "no")]], { env: { LANG: "ja_JP.UTF-8" } });
 back("notebooks create: a language that is not read here", "whether an error can be printed is settled first", ["notebooks", "create", "x"], { graph: "notebooks-create", env: { LC_ALL: "x/y" } });
 back("notebooks create: FORCE_COLOR=0", "whether an error can be printed is settled first", ["notebooks", "create", "x"], { graph: "notebooks-create", env: { FORCE_COLOR: "0" } });
-add("notebooks create: without a client id", ["notebooks", "create", "x"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+add("notebooks create: without a client id", ["notebooks", "create", "x"], { sign: "config-placeholder" });
 const DRIVE_ITEM = `${SITE}/drive/items/01ABC`;
 const driveFolder = (name) => `${SITE}/drive/root:/Notebooks/${encodeURIComponent(name)}:`;
 change("notebooks rename: on SharePoint, its folder", ["notebooks", "rename", "Work", "Work 2"], [[driveFolder("Work"), ok({ id: "01ABC" })], [PATCH(DRIVE_ITEM), ok({ id: "01ABC", name: "ignored" })]]);
@@ -1014,14 +1013,14 @@ opens("a notebook id is ambiguous", `0-${guid(0x101)}`, { skip: undefined });
 opens("no such notebook", "Nope", { skip: undefined });
 opens("no such page", "Work/Meetings/Nope", { skip: undefined });
 opens("nothing but slashes", "//", { skip: undefined });
-opens("nobody is signed in to ask", "Work", { sign: "config-placeholder", skip: undefined, handback: PLACEHOLDER_ON_WINDOWS });
+opens("nobody is signed in to ask", "Work", { sign: "config-placeholder", skip: undefined });
 opens("an address needs no sign-in", "https://h.example/", { sign: "" });
 
 // init
 const INIT = ["init"];
 add("init: signed in", INIT);
 add("init: two accounts", INIT, { sign: "config,bob,alice" });
-make(main, "init: the placeholder client id", INIT, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "init: the placeholder client id", INIT, { sign: "config-placeholder" });
 back("init: no config.json", "the TypeScript writes one first", INIT, { sign: "" });
 signsIn("init", INIT, REFRESHED);
 
@@ -1062,13 +1061,13 @@ online("403", graphError(403, "accessDenied", "Access denied."));
 online("a name that cannot be decoded", [hit("x", { path: "https://h.example/Documents/a%zz/b.one" })], [], "plan", { handback: "the TypeScript ends with the runtime's own error" });
 online("an address that is none", [hit("x", { path: "Documents/a/b.one" })], [], "plan", { handback: "jsurl.rs does not take it apart" });
 add("search --online: -o first", ["search", "-o", "plan"], { graph: "online-hits", again: true });
-make(main, "search --online: the placeholder client id", ["search", "plan", "-o"], { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "search --online: the placeholder client id", ["search", "plan", "-o"], { sign: "config-placeholder" });
 signsIn("search --online", ["search", "plan", "--online"], REFRESHED, { on: "online-nothing" });
 
 // auth login, as far as it goes without a browser (rs/parity/login.mjs has
 // the rest).
 const LOGIN = ["auth", "login"];
-make(main, "auth login: the placeholder client id", LOGIN, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "auth login: the placeholder client id", LOGIN, { sign: "config-placeholder" });
 back("auth login: no config.json", "the TypeScript writes one first", LOGIN, { sign: "" });
 add("auth login --help", [...LOGIN, "--help"], { sign: "" });
 back("auth login: --no-all", YARGS, [...LOGIN, "--no-all"], { sign: "config-placeholder" });
@@ -1095,7 +1094,7 @@ logout("--all and an address", [...LOGOUT, "--all", "bob@outlook.example"], { si
 logout("--all, nobody signed in", [...LOGOUT, "--all"], { sign: "config" });
 logout("--all, without a configuration", [...LOGOUT, "--all"], { sign: "alice" });
 logout("--all, a token cache that is not JSON", [...LOGOUT, "--all"], { sign: "config,bad-cache" });
-make(main, "auth logout: the placeholder client id", LOGOUT, { sign: "config-placeholder", handback: PLACEHOLDER_ON_WINDOWS });
+make(main, "auth logout: the placeholder client id", LOGOUT, { sign: "config-placeholder" });
 back("auth logout: an address that is not ASCII", "lower case is left to bun", [...LOGOUT, "ALICE@CONTOSO.ÉXAMPLE"], { tokens: true });
 back("auth logout: a token cache that is not JSON", "MSAL reads it as empty; not reproduced", LOGOUT, { sign: "config,bad-cache", tokens: true });
 

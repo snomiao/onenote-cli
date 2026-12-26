@@ -368,10 +368,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "notebooks list: the placeholder client id",
@@ -392,10 +389,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "auth whoami: no config.json",
@@ -8003,10 +7997,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "notebooks rename: on SharePoint, its folder",
@@ -11770,10 +11761,7 @@
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json",
         "node \"<REPO>/rs/parity/show.mjs\" \"<HOME>/opened\""
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "open: an address needs no sign-in",
@@ -11857,10 +11845,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "init: no config.json",
@@ -12167,10 +12152,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "sign-in: search --online",
@@ -12214,10 +12196,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "auth login: no config.json",
@@ -12733,10 +12712,7 @@
         "ls -A <CWD>",
         "node \"<REPO>/rs/parity/files.mjs\" <HOME>/.onenote-cli",
         "node \"<REPO>/rs/parity/notebooks-cache.mjs\" show \"$ONENOTE_CLI_PACKAGE_ROOT\"/.onenote/notebooks.json"
-      ],
-      "handback": {
-        "win32": "the notice names the configuration file, which path.join spells with backslashes there; not reproduced"
-      }
+      ]
     },
     {
       "name": "auth logout: an address that is not ASCII",
