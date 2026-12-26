@@ -188,7 +188,9 @@ onenote upgrade --to 0.3.0      # a version or a dist-tag instead of latest
 
 - `ONENOTE_UPDATES=off|notify|auto` picks what happens; `notify` is the
   default. `auto` also installs the update in the background, and the new
-  version runs from the next start.
+  version runs from the next start. Set `auto` in your shell. If a local
+  `.env` file also assigns `ONENOTE_UPDATES`, only `notify` or `off` takes
+  effect for this run.
 - `ONENOTE_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it off.
 - It is off in CI (when `CI` is set), when `NODE_ENV=test`, and under `sudo`.
 - A copy that is not a global install (a project's dependency, `npx`, `bunx`,
@@ -198,11 +200,19 @@ onenote upgrade --to 0.3.0      # a version or a dist-tag instead of latest
 
 Each installed copy keeps its last check in
 `~/.cache/onenote/update-check-<id>.txt` (`%LOCALAPPDATA%\onenote\` on
-Windows). The check and any install run in that directory with only the
-variables they need, so a project's `.env` never reaches them. `onenote
-upgrade` waits for an update that is being installed in the background
-instead of installing beside it. The levels and the rules behind them:
-[docs/updates.md](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
+Windows). The check and any install run there. `onenote upgrade` waits for
+any background installation to finish.
+
+The updater uses your own registry, proxy and package manager settings.
+If a local `.env` file also assigns a setting that could direct the install,
+`onenote upgrade` can stop and explain which setting is ambiguous. Run it
+from a directory without that file.
+
+An installer can use a shell variable named in your own `~/.npmrc`, such
+as `${NPM_TOKEN}`. If the local `.env` also assigns that sign-in variable,
+the installer continues without it. If the install fails, the message
+names the omitted variable. See the
+[update rules](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
 
 ## Roadmap
 

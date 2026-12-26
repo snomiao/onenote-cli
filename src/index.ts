@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+// Read the starting environment before auth.ts loads package settings.
+import { isUpgrade, markEnv, onStart, packageRoot, upgrade, versionAt } from "../updates.mjs";
 import { createHash } from "node:crypto";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
@@ -8,7 +10,9 @@ import { syncCache, searchLocal, isCacheEmpty, rebuildSearchIndex, SEARCH_DB_PAT
 import { stat } from "node:fs/promises";
 import { markdownToHtml } from "./markdown";
 import { setLinkResolver, buildOneNoteWebUrl } from "./read-render";
-import { isUpgrade, onStart, packageRoot, upgrade, versionAt } from "../updates.mjs";
+
+// Keep the origin of settings loaded by auth.ts when starting a child.
+markEnv();
 
 // Update notices (updates.mjs; README "Updates"): at most one check a day in
 // the background, and a line on stderr at exit when a newer version is out.

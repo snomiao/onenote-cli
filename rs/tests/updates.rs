@@ -89,19 +89,14 @@ fn registry() -> (String, Arc<Mutex<Vec<String>>>) {
     (url, asked)
 }
 
-/// `program` with the environment the tests run in, less everything that
-/// turns updates off or changes how the binary and bun start, and with the
-/// test's registry, cache directory and home.
+/// Isolate the mock registry and home from any inherited update settings,
+/// proxies, sign-in details or marks left by a parent process.
 fn command(program: impl AsRef<OsStr>, registry: &str, dir: &Path) -> Command {
     let mut cmd = Command::new(program);
-    for (name, _) in std::env::vars_os() {
-        let name_upper = name.to_string_lossy().to_ascii_uppercase();
-        let off = ["CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NO_UPDATE_NOTIFIER", "SUDO_USER"]
-            .contains(&name_upper.as_str())
-            || name_upper.starts_with("ONENOTE_");
-        let runtime = (name_upper.starts_with("BUN_") && name_upper != "BUN_INSTALL") || name_upper.starts_with("NODE_") || name_upper.starts_with("NPM_CONFIG_");
-        if off || runtime || name_upper == "RUSTIFY_HANDBACK_TRACE" {
-            cmd.env_remove(&name);
+    cmd.env_clear();
+    for name in ["PATH", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"] {
+        if let Some(value) = std::env::var_os(name) {
+            cmd.env(name, value);
         }
     }
     let home = dir.join("home");
@@ -109,6 +104,9 @@ fn command(program: impl AsRef<OsStr>, registry: &str, dir: &Path) -> Command {
     cmd.current_dir(&home)
         .env("HOME", &home)
         .env("USERPROFILE", &home)
+        .env("TMPDIR", dir)
+        .env("TMP", dir)
+        .env("TEMP", dir)
         .env("npm_config_registry", registry)
         .env("XDG_CACHE_HOME", dir.join("cache"))
         .env("LOCALAPPDATA", dir.join("cache"))
@@ -145,23 +143,19 @@ fn state(dir: &Path) -> BTreeMap<String, String> {
     text.lines().filter_map(|line| line.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
 
-/// A copy of the package at `root`: package.json and updates.mjs, and on
-/// Linux and macOS the TypeScript too, with the repository's dependencies, as
-/// rs/parity/package.sh gives a parity case its package.
+/// Copy the CLI and its updater without any local settings or stored data.
 fn package_at(root: &Path) -> PathBuf {
     std::fs::create_dir_all(root).unwrap();
     for file in ["package.json", "updates.mjs"] {
         std::fs::copy(repo().join(file), root.join(file)).unwrap();
     }
-    #[cfg(unix)]
-    {
-        std::fs::create_dir_all(root.join("src")).unwrap();
-        for entry in std::fs::read_dir(repo().join("src")).unwrap() {
-            let entry = entry.unwrap();
-            std::fs::copy(entry.path(), root.join("src").join(entry.file_name())).unwrap();
-        }
-        std::os::unix::fs::symlink(repo().join("node_modules"), root.join("node_modules")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    for entry in std::fs::read_dir(repo().join("src")).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::copy(entry.path(), root.join("src").join(entry.file_name())).unwrap();
     }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(repo().join("node_modules"), root.join("node_modules")).unwrap();
     root.to_path_buf()
 }
 
@@ -174,12 +168,11 @@ fn global_install(dir: &Path) -> PathBuf {
 /// The state of the copy at `root`, with `lines` and a check a moment ago, so
 /// no run starts one of its own. updates.mjs names the file (`stateFile`).
 #[cfg(unix)]
-fn seed(dir: &Path, root: &Path, lines: &str) -> BTreeMap<String, String> {
-    let named = Command::new("bun")
+fn seed(dir: &Path, root: &Path, registry: &str, lines: &str) -> BTreeMap<String, String> {
+    let named = command("bun", registry, dir)
         .args(["-e", "const u = await import(process.env.UPDATES); console.log(u.stateFile('onenote', process.env, process.platform, process.env.ROOT))"])
         .env("UPDATES", root.join("updates.mjs"))
         .env("ROOT", root)
-        .env("XDG_CACHE_HOME", dir.join("cache"))
         .output()
         .unwrap();
     assert!(named.status.success(), "{named:?}");
@@ -195,9 +188,18 @@ fn seed(dir: &Path, root: &Path, lines: &str) -> BTreeMap<String, String> {
 fn upgrade_check_names_the_newer_version() {
     let dir = scratch("check");
     let (url, asked) = registry();
+    // On Windows place the copy below the checkout so Bun finds its
+    // dependencies without requiring permission to create a symlink.
+    #[cfg(unix)]
+    let copy = dir.join("copy");
+    #[cfg(not(unix))]
+    let copy = repo().join("tmp").join(format!("upgrade-check-{}", std::process::id()));
+    std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    std::fs::create_dir(&copy).unwrap();
+    let root = package_at(&copy);
 
     // The binary, which hands `upgrade` to updates.mjs itself.
-    let native = run(command(BINARY, &url, &dir).args(["upgrade", "--check"]).env("ONENOTE_CLI_PACKAGE_ROOT", repo()));
+    let native = run(command(BINARY, &url, &dir).args(["upgrade", "--check"]).env("ONENOTE_CLI_PACKAGE_ROOT", &root));
     assert_eq!(native.status.code(), Some(0), "{native:?}");
     assert!(text(&native.stdout).contains(&format!("onenote 9.9.9 is available (this is {CURRENT}).\n")), "{native:?}");
     assert!(!text(&native.stderr).contains(HANDED_BACK), "{native:?}");
@@ -206,11 +208,12 @@ fn upgrade_check_names_the_newer_version() {
     // The TypeScript's `upgrade` command.
     asked.lock().unwrap().clear();
     let version = package_version();
-    let js = run(command("bun", &url, &dir).arg(repo().join("src/index.ts")).args(["upgrade", "--check"]));
+    let js = run(command("bun", &url, &dir).arg(root.join("src/index.ts")).args(["upgrade", "--check"]));
     assert_eq!(js.status.code(), Some(0), "{js:?}");
     assert!(text(&js.stdout).contains(&format!("onenote 9.9.9 is available (this is {version}).\n")), "{js:?}");
     assert_eq!(*asked.lock().unwrap(), ["/onenote-cli/latest".to_string(), format!("/onenote-cli/{version}")]);
 
+    std::fs::remove_dir_all(&copy).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -276,7 +279,7 @@ fn at_a_terminal_the_notice_follows_the_output_once() {
         );
 
         // A check that found 9.9.9 a moment ago, for a copy bun installed.
-        let seeded = seed(&dir, &root, "latest=9.9.9\ncommand=bun add -g onenote-cli@latest\n");
+        let seeded = seed(&dir, &root, &url, "latest=9.9.9\ncommand=bun add -g onenote-cli@latest\n");
         assert_eq!(at_a_terminal(true), GUIDE, "{side}: nothing in CI");
         assert_eq!(state(&dir), seeded, "{side}: the state is left as it was in CI");
 
@@ -289,37 +292,45 @@ fn at_a_terminal_the_notice_follows_the_output_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `upgrade --help` is the help, from the binary and from the TypeScript:
-/// exit 0 and nothing installed, for a copy that `upgrade` does update. The
-/// copy is where npm installs it globally (`<prefix>/lib/node_modules`, its
-/// commands in `<prefix>/bin`), and the `npm` first on PATH only writes down
-/// how it was run.
+/// Give npm a temporary global prefix. Only the test installer is on
+/// the front of PATH. Record its arguments and one synthetic sign-in field.
+#[cfg(unix)]
+fn mock_npm(dir: &Path) -> (PathBuf, std::ffi::OsString, PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let prefix = dir.join("npm");
+    let root = package_at(&prefix.join("lib/node_modules/onenote-cli"));
+    let bin = prefix.join("bin");
+    let home = dir.join("home");
+    for path in [&bin, &home] {
+        std::fs::create_dir_all(path).unwrap();
+    }
+    let entry = root.join("src/index.ts");
+    for name in ["onenote", "onenote-cli"] {
+        std::os::unix::fs::symlink(&entry, bin.join(name)).unwrap();
+    }
+    let log = home.join("ran");
+    let mock = bin.join("npm");
+    std::fs::write(&mock, "#!/bin/sh\nprintf '%s %s\\n' \"$*\" \"${ONENOTE_TEST_SIGNIN-unset}\" >> \"$HOME/ran\"\n").unwrap();
+    std::fs::set_permissions(&mock, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    (root, path, log)
+}
+
+/// Both entry points print help without checking or installing an update.
 #[cfg(unix)]
 #[test]
 fn upgrade_help_exits_0_and_installs_nothing() {
-    use std::os::unix::fs::PermissionsExt;
     let dir = scratch("help");
     let (url, _) = registry();
-    let prefix = dir.join("npm");
-    let root = package_at(&prefix.join("lib/node_modules/onenote-cli"));
-    std::fs::create_dir_all(prefix.join("bin")).unwrap();
-    for name in ["onenote", "onenote-cli"] {
-        std::os::unix::fs::symlink(root.join("src/index.ts"), prefix.join("bin").join(name)).unwrap();
-    }
-    let fake = dir.join("fake-bin");
-    std::fs::create_dir_all(&fake).unwrap();
-    let log = dir.join("npm-was-run");
-    std::fs::write(fake.join("npm"), format!("#!/bin/sh\necho \"$*\" >> '{}'\n", log.display())).unwrap();
-    std::fs::set_permissions(fake.join("npm"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    let path = std::env::join_paths(std::iter::once(fake).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()))).unwrap();
-
+    let (root, path, log) = mock_npm(&dir);
     let entry = root.join("src/index.ts");
     let sides: [(&str, Vec<&OsStr>); 2] = [("binary", vec![OsStr::new(BINARY)]), ("TypeScript", vec![OsStr::new("bun"), entry.as_os_str()])];
     for (side, program) in sides {
         let _ = std::fs::remove_dir_all(dir.join("cache"));
         let upgrade = |args: &[&str]| {
             let mut cmd = command(program[0], &url, &dir);
-            cmd.args(&program[1..]).arg("upgrade").args(args).env("PATH", &path).env("ONENOTE_CLI_PACKAGE_ROOT", &root);
+            cmd.args(&program[1..]).arg("upgrade").args(args).env("PATH", &path);
+            cmd.env("ONENOTE_CLI_PACKAGE_ROOT", &root).env("npm_config_prefix", dir.join("npm"));
             let output = run(&mut cmd);
             let npm = std::fs::read_to_string(&log).unwrap_or_default();
             let _ = std::fs::remove_file(&log);
@@ -334,8 +345,84 @@ fn upgrade_help_exits_0_and_installs_nothing() {
 
         let (output, npm) = upgrade(&[]);
         assert_eq!(output.status.code(), Some(0), "{side}: {output:?}");
-        assert_eq!(npm, "install -g onenote-cli@latest\n", "{side}: without --help the same copy is upgraded");
+        assert_eq!(npm, "install -g onenote-cli@latest unset\n", "{side}: without --help the same copy is upgraded");
     }
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A copy in npm's global layout. The registry is on loopback. The mock
+/// installer records only the command and the test variable named in .npmrc.
+#[cfg(unix)]
+#[test]
+fn only_the_users_settings_can_start_or_direct_an_update() {
+    let dir = scratch("settings");
+    let (url, asked) = registry();
+    let (root, path, log) = mock_npm(&dir);
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let entry = root.join("src/index.ts");
+    let home = dir.join("home");
+    std::fs::write(home.join(".npmrc"), "//127.0.0.1/:_authToken=${ONENOTE_TEST_SIGNIN}\n").unwrap();
+    let sides: [(&str, Vec<&OsStr>); 2] = [("binary", vec![OsStr::new(BINARY)]), ("TypeScript", vec![OsStr::new("bun"), entry.as_os_str()])];
+    for (side, program) in sides {
+        let start = |settings: &str| {
+            let _ = std::fs::remove_file(&log);
+            let _ = std::fs::remove_dir_all(dir.join("cache"));
+            std::fs::write(project.join(".env"), settings).unwrap();
+            let mut cmd = command(program[0], &url, &dir);
+            cmd.args(&program[1..]).current_dir(&project).env("PATH", &path).env("ONENOTE_CLI_PACKAGE_ROOT", &root);
+            cmd.env("ONENOTE_TEST_SIGNIN", "shell").env("npm_config_prefix", dir.join("npm"));
+            cmd
+        };
+
+        for (settings, expected) in [("", "shell"), ("ONENOTE_TEST_SIGNIN=project\n", "unset")] {
+            let output = run(start(settings).arg("upgrade"));
+            assert!(!text(&output.stderr).contains(HANDED_BACK), "{side}: unexpected fallback");
+            assert_eq!(output.status.code(), Some(0), "{side}: {output:?}");
+            assert_eq!(std::fs::read_to_string(&log).unwrap(), format!("install -g onenote-cli@latest {expected}\n"), "{side}");
+        }
+
+        asked.lock().unwrap().clear();
+        let refused = run(start(&format!("npm_config_registry={url}\n")).arg("upgrade"));
+        assert!(!text(&refused.stderr).contains(HANDED_BACK), "{side}: unexpected fallback");
+        assert_eq!(refused.status.code(), Some(1), "{side}: {refused:?}");
+        assert!(text(&refused.stderr).contains("./.env sets npm_config_registry"), "{side}: {refused:?}");
+        assert!(!log.exists() && asked.lock().unwrap().is_empty());
+
+        // A parent process may already have loaded the project's setting.
+        // Only an unambiguous shell opt-in should install in the background.
+        for (settings, package, shell, auto) in [
+            ("ONENOTE_UPDATES=auto\n", "", false, false),
+            ("ONENOTE_UPDATES=auto\n", "", true, false),
+            ("", "", true, true),
+            ("", "ONENOTE_UPDATES=auto\n", false, false),
+        ] {
+            // auth.ts also loads settings from the installed package.
+            let local = root.join(".env.local");
+            std::fs::write(&local, package).unwrap();
+            let mut cmd = start(settings);
+            if shell {
+                cmd.env("ONENOTE_UPDATES", "auto");
+            }
+            let output = run(cmd.args(["auth", "setup"]));
+            assert!(!text(&output.stderr).contains(HANDED_BACK), "{side}: unexpected fallback");
+            assert_eq!(output.status.code(), Some(0), "{side}: {output:?}");
+            assert_eq!(text(&output.stdout), GUIDE);
+            let begin = Instant::now();
+            while !state(&dir).contains_key("checked") && begin.elapsed() < Duration::from_secs(30) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let found = state(&dir);
+            assert_eq!(found.get("latest").map(String::as_str), Some("9.9.9"), "{side}: {found:?}");
+            assert_eq!(found.contains_key("installed"), auto, "{side}: {found:?}");
+            if auto {
+                assert_eq!(std::fs::read_to_string(&log).unwrap(), "install -g onenote-cli@9.9.9 shell\n");
+            } else {
+                assert!(!log.exists(), "{side}");
+            }
+            let _ = std::fs::remove_file(local);
+        }
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
